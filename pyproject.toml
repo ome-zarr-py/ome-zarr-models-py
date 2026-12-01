@@ -6,9 +6,11 @@ readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "numpy",
-    "pydantic >= 2.11.5, <2.13",
-    "pydantic-zarr >= 0.8.2",
-    "pydantic-zarr >= 0.10.0; python_version >= '3.14'",
+    "pydantic >= 2.11.5",
+    # < 0.11: pydantic-zarr 0.11 removed GroupSpec.from_zarr(depth=...), which
+    # this package uses to read groups on unlistable stores.
+    "pydantic-zarr >= 0.8.2, < 0.11",
+    "pydantic-zarr >= 0.10.0, < 0.11; python_version >= '3.14'",
     "zarr>= 3.1.1",
 ]
 maintainers = [{ name = "David Stansby" }]
@@ -31,12 +33,12 @@ Repository = "https://github.com/ome-zarr-models/ome-zarr-models-py"
 docs = [
     "mkdocs==1.6.1",
     "mkdocstrings-python==2.0.3",
-    "mkdocs-material==9.7.6",
+    "mkdocs-material==9.7.7",
     "mkdocs-jupyter==0.26.3",
     "matplotlib==3.10.9",
     "rich==15.0.0",
     "griffe-fieldz==0.5.0",
-    "fsspec[http]==2026.4.0",
+    "fsspec[http]==2026.6.0",
 ]
 
 [project.scripts]
@@ -72,7 +74,7 @@ dev = [
     "build==1.5.0",
 ]
 test = [
-    "pytest==8.4.2",
+    "pytest>=9.0.3",
     "pytest-cov==7.0.0",
     "pytest-recording==0.13.4",
     "graphviz==0.21",
