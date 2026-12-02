@@ -7,10 +7,7 @@ requires-python = ">=3.12"
 dependencies = [
     "numpy",
     "pydantic >= 2.11.5",
-    # < 0.11: pydantic-zarr 0.11 removed GroupSpec.from_zarr(depth=...), which
-    # this package uses to read groups on unlistable stores.
-    "pydantic-zarr >= 0.8.2, < 0.11",
-    "pydantic-zarr >= 0.10.0, < 0.11; python_version >= '3.14'",
+    "pydantic-zarr >= 0.10.0, < 0.12",
     "zarr>= 3.1.1",
 ]
 maintainers = [{ name = "David Stansby" }]
@@ -68,7 +65,7 @@ exclude = [
 [dependency-groups]
 docs = ["ome-zarr-models[docs]"]
 dev = [
-    "mypy==1.18.2",
+    "mypy==2.4.1",
     "ruff==0.13.2",
     "pre-commit==4.3.0",
     "build==1.5.0",
@@ -147,7 +144,13 @@ addopts = [
     "--cov-report=xml",
     "-vv",
 ]
-filterwarnings = ["error"]
+filterwarnings = [
+    "error",
+    # pydantic-zarr >= 0.11 deprecates GroupSpec.to_zarr, which ome-zarr-models
+    # groups inherit as their public writing API. Remove once this package
+    # provides its own to_zarr.
+    "ignore:`GroupSpec.to_zarr` is deprecated:DeprecationWarning",
+]
 
 [tool.typos.default.extend-words]
 ome = "ome"
