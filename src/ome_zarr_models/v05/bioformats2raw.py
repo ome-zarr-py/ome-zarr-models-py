@@ -3,7 +3,6 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Literal, Self
 
 import pydantic_zarr.v3
-import zarr
 from pydantic import Field, JsonValue
 
 from ome_zarr_models._utils import _read_ome_xml
@@ -12,8 +11,8 @@ from ome_zarr_models.v05.base import BaseGroupv05, BaseOMEAttrs
 from ome_zarr_models.v05.image import Image
 from ome_zarr_models.v05.plate import Plate
 
-
 if TYPE_CHECKING:
+    import zarr
     from ome_types import OME
 
 

@@ -1,3 +1,4 @@
+from typing import Literal
 from unittest.mock import patch
 
 import pytest
@@ -30,7 +31,10 @@ OME_XML = b"""<?xml version="1.0" encoding="UTF-8"?>
         (BioFormats2Rawv06, 3),
     ],
 )
-def test_get_ome_xml(model, zarr_format):
+def test_get_ome_xml(
+    model: type[BioFormats2Rawv04 | BioFormats2Rawv05 | BioFormats2Rawv06],
+    zarr_format: Literal[2, 3],
+) -> None:
     root = zarr.create_group(zarr.storage.MemoryStore(), zarr_format=zarr_format)
     group = root.create_group("sample")
     sidecar = group.store_path / "OME" / "METADATA.ome.xml"
@@ -38,12 +42,13 @@ def test_get_ome_xml(model, zarr_format):
     sync(sidecar.set(data))
 
     metadata = model.get_ome_xml(group)
+    assert metadata is not None
     assert metadata.images[0].name == "Synthetic"
     assert metadata.images[0].pixels.size_y == 3
     assert model.get_ome_xml(root) is None
 
 
-def test_get_ome_xml_without_extra():
+def test_get_ome_xml_without_extra() -> None:
     group = zarr.create_group(zarr.storage.MemoryStore())
     with (
         patch.dict("sys.modules", {"ome_types": None}),

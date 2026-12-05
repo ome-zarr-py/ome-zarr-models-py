@@ -42,9 +42,7 @@ def _read_ome_xml(group: zarr.Group) -> OME | None:
     except ModuleNotFoundError as exc:
         if exc.name != "ome_types":
             raise
-        raise ImportError(
-            "Reading OME-XML requires ome-zarr-models[ome-xml]."
-        ) from exc
+        raise ImportError("Reading OME-XML requires ome-zarr-models[ome-xml].") from exc
 
     metadata = sync((group.store_path / "OME" / "METADATA.ome.xml").get())
     if metadata is None:
