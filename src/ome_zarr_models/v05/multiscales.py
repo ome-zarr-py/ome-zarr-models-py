@@ -100,6 +100,22 @@ class Multiscale(BaseAttrs):
             for the 0.5 -> 0.6 conversion. Defaults to "output".
             Only used if `coordinateTransformations` are defined
             in the 0.5 metadata.
+
+        Examples
+        --------
+        >>> metadata = Multiscale(
+        ...     axes=({"name": "y", "type": "space"},
+        ...           {"name": "x", "type": "space"}),
+        ...     datasets=({
+        ...         "path": "0",
+        ...         "coordinateTransformations": [{"type": "scale", "scale": [2, 3]}],
+        ...     },),
+        ... )
+        >>> converted = metadata.to_version("0.6", default_cs_name="image")
+        >>> converted.intrinsic_coordinate_system.name
+        'image'
+        >>> converted.datasets[0].path
+        '0'
         """
         if version == "0.4":
             return self._to_v04()

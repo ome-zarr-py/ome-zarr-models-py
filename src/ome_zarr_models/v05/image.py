@@ -74,6 +74,22 @@ class ImageAttrs(BaseOMEAttrs):
         If there is more than one multiscale, the same default coordinate system names
         are applied to each multiscale. If you need them to be different, edit them
         manually after the conversion.
+
+        Examples
+        --------
+        >>> attrs = ImageAttrs(version="0.5", multiscales=[{
+        ...     "axes": [{"name": "y", "type": "space"},
+        ...              {"name": "x", "type": "space"}],
+        ...     "datasets": [{
+        ...         "path": "0",
+        ...         "coordinateTransformations": [{"type": "scale", "scale": [2, 3]}],
+        ...     }],
+        ... }])
+        >>> converted = attrs.to_version("0.6")
+        >>> converted.version
+        '0.6'
+        >>> converted.multiscales[0].datasets[0].path
+        '0'
         """
         if version == "0.6":
             return self._to_v06(

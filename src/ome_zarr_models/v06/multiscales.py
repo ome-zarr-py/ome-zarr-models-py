@@ -71,6 +71,29 @@ class Multiscale(BaseAttrs):
         ----------
         version
             The version to convert to. Must be one of "0.4" or "0.5".
+
+        Examples
+        --------
+        >>> metadata = Multiscale(
+        ...     coordinateSystems=({
+        ...         "name": "physical",
+        ...         "axes": [{"name": "y", "type": "space"},
+        ...                  {"name": "x", "type": "space"}],
+        ...     },),
+        ...     datasets=({
+        ...         "path": "0",
+        ...         "coordinateTransformations": [{
+        ...             "type": "scale", "scale": [2, 3],
+        ...             "input": {"path": "0"},
+        ...             "output": {"name": "physical"},
+        ...         }],
+        ...     },),
+        ... )
+        >>> converted = metadata.to_version("0.5")
+        >>> tuple(axis.name for axis in converted.axes)
+        ('y', 'x')
+        >>> converted.datasets[0].coordinateTransformations[0].scale
+        [2.0, 3.0]
         """
         if version == "0.5":
             return self._to_v05()

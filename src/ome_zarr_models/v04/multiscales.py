@@ -86,6 +86,22 @@ class Multiscale(BaseAttrs):
         Currently supports conversions:
         - from 0.4 to 0.5
         - from 0.4 to 0.6
+
+        Examples
+        --------
+        >>> metadata = Multiscale(
+        ...     axes=({"name": "y", "type": "space"},
+        ...           {"name": "x", "type": "space"}),
+        ...     datasets=({
+        ...         "path": "0",
+        ...         "coordinateTransformations": [{"type": "scale", "scale": [2, 3]}],
+        ...     },),
+        ... )
+        >>> converted = metadata.to_version("0.5")
+        >>> converted.datasets[0].path
+        '0'
+        >>> converted.datasets[0].coordinateTransformations[0].scale
+        [2.0, 3.0]
         """
         if version == "0.5":
             return self._to_v05()
