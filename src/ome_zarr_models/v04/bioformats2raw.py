@@ -1,14 +1,20 @@
-from typing import Literal, Self
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Literal, Self
 
 import pydantic_zarr.v2
-import zarr
 from pydantic import Field, JsonValue
 
-from ome_zarr_models._utils import check_group_path  # type: ignore[attr-defined]
+from ome_zarr_models._utils import _read_ome_xml
 from ome_zarr_models.base import BaseAttrsv2
+from ome_zarr_models.common.validation import check_group_path
 from ome_zarr_models.v04.base import BaseGroupv04
 from ome_zarr_models.v04.image import Image
 from ome_zarr_models.v04.plate import Plate
+
+if TYPE_CHECKING:
+    import zarr
+    from ome_types import OME
 
 
 class BioFormats2RawAttrs(BaseAttrsv2):
@@ -39,10 +45,18 @@ class BioFormats2Raw(BaseGroupv04[BioFormats2RawAttrs]):
 
     Notes
     -----
-    Currently this class does not offer a way to access OME-XML metadata.
-    Please comment on [issue #374](https://github.com/ome-zarr-models/ome-zarr-models-py/issues/374)
-    if you would find accessing OME-XML metadata useful.
+    Install `ome-zarr-models[ome-xml]` to read the optional OME-XML metadata
+    with `BioFormats2Raw.get_ome_xml(group)`.
     """
+
+    @staticmethod
+    def get_ome_xml(group: zarr.Group) -> OME | None:
+        """
+        Read the OME-XML sidecar from the bioformats2raw Zarr group.
+
+        Return None when the group has no `OME/METADATA.ome.xml` file.
+        """
+        return _read_ome_xml(group)
 
     @classmethod
     def from_zarr(cls, group: zarr.Group) -> Self:  # type: ignore[override]

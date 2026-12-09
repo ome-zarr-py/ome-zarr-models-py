@@ -12,6 +12,7 @@ import pydantic
 import pydantic_zarr.v2
 import pydantic_zarr.v3
 from pydantic import create_model
+from zarr.core.sync import sync
 
 from ome_zarr_models.base import BaseAttrsv2, BaseAttrsv3
 from ome_zarr_models.common.validation import (
@@ -23,6 +24,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterable
 
     import zarr
+    from ome_types import OME
     from zarr.abc.store import Store
 
     from ome_zarr_models.v04.base import BaseGroupv04
@@ -32,6 +34,20 @@ if TYPE_CHECKING:
 
 TBaseGroupv2 = TypeVar("TBaseGroupv2", bound="BaseGroupv04[Any]")
 TAttrsv2 = TypeVar("TAttrsv2", bound=BaseAttrsv2)
+
+
+def _read_ome_xml(group: zarr.Group) -> OME | None:
+    try:
+        from ome_types import from_xml
+    except ModuleNotFoundError as exc:
+        if exc.name != "ome_types":
+            raise
+        raise ImportError("Reading OME-XML requires ome-zarr-models[ome-xml].") from exc
+
+    metadata = sync((group.store_path / "OME" / "METADATA.ome.xml").get())
+    if metadata is None:
+        return None
+    return from_xml(metadata.to_bytes())
 
 
 def _from_zarr_v2(

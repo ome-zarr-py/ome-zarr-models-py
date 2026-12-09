@@ -29,6 +29,7 @@ Repository = "https://github.com/ome-zarr-models/ome-zarr-models-py"
 # Changelog = ""
 
 [project.optional-dependencies]
+ome-xml = ["ome-types>=0.6.0"]
 # This group has to be in optional-dependencies (not dependency-groups) for readthedocs
 docs = [
     "mkdocs==1.6.1",
@@ -74,6 +75,7 @@ dev = [
     "build==1.5.0",
 ]
 test = [
+    "ome-zarr-models[ome-xml]",
     "pytest>=9.0.3",
     "pytest-cov==7.0.0",
     "pytest-recording==0.13.4",
