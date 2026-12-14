@@ -3,16 +3,14 @@
 from __future__ import annotations
 
 import json
-from typing import TYPE_CHECKING, Any
+from pathlib import Path
+from typing import Any
 
 import pytest
 
 import yaozarrs
 from yaozarrs import DimSpec, v05, v06
 from yaozarrs.write.v06 import LabelsBuilder, SceneBuilder, write_scene
-
-if TYPE_CHECKING:
-    from pathlib import Path
 
 np = pytest.importorskip("numpy")
 pytest.importorskip("zarr")
@@ -54,6 +52,7 @@ def test_write_scene(tmp_path: Path) -> None:
     scene = _scene(_to_world("tiles/0"), _to_world("tiles/1", dy=16))
     images = {"tiles/0": (_image(), DATA), "tiles/1": (_image(), DATA)}
     dest = write_scene(tmp_path / "s.zarr", scene, images, extra_attributes={"k": 1})
+    assert isinstance(dest, Path)
     yaozarrs.validate_zarr_store(dest)
 
     root = json.loads((dest / "zarr.json").read_text())["attributes"]
@@ -66,6 +65,19 @@ def test_write_scene(tmp_path: Path) -> None:
         "node_type": "group",
     }
     assert "multiscales" in _ome(dest / "tiles" / "1")
+
+
+def test_write_scene_remote(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    zarr = pytest.importorskip("zarr")
+    monkeypatch.chdir(tmp_path)
+    dest = f"memory://{tmp_path.name}/scene.zarr"
+    scene = _scene(_to_world("tiles/0"))
+    result = write_scene(dest, scene, {"tiles/0": (_image(), DATA)}, writer="zarr")
+    assert isinstance(result, str)
+    yaozarrs.validate_zarr_store(result)
+    np.testing.assert_array_equal(
+        zarr.open_array(f"{result}/tiles/0/0", mode="r")[:], DATA
+    )
 
 
 def test_scene_builder_immediate(tmp_path: Path) -> None:
@@ -103,6 +115,7 @@ def test_scene_builder_per_image_options(tmp_path: Path) -> None:
     builder.write_image("b", _image(), DATA)
     builder.add_image("c", _image(), SPEC, chunks=None)
     dest, _ = builder.prepare()
+    assert isinstance(dest, Path)
 
     def _array_meta(path: str) -> dict[str, Any]:
         return json.loads((dest / path / "0" / "zarr.json").read_text())
@@ -178,6 +191,7 @@ def test_write_scene_with_labels(tmp_path: Path) -> None:
         {"a": (image, DATA)},
         labels={"a": {"cells": (_label(), LABEL_DATA)}},
     )
+    assert isinstance(dest, Path)
     assert _ome(dest / "a" / "labels") == {"version": "0.6", "labels": ["cells"]}
     yaozarrs.validate_zarr_store(dest)
 
@@ -195,6 +209,30 @@ def test_scene_builder_with_labels(tmp_path: Path) -> None:
     arrays["a/0"][:] = DATA
     arrays["a/labels/cells/0"][:] = LABEL_DATA
     yaozarrs.validate_zarr_store(dest)
+
+
+def test_scene_builder_with_labels_and_storage_options(
+    tmp_path: Path, credentialed_fs: dict[str, Any]
+) -> None:
+    zarr = pytest.importorskip("zarr")
+    image = _image_linked_to_label()
+    dest = f"tokenmem://{tmp_path.name}/scene.zarr"
+    builder = SceneBuilder(
+        dest, _label_scene(), writer="zarr", storage_options=credentialed_fs
+    )
+    builder.add_image("a", image, SPEC, labels={"cells": (_label(), LABEL_SPEC)})
+    result, arrays = builder.prepare()
+    assert isinstance(result, str)
+    arrays["a/0"][:] = DATA
+    arrays["a/labels/cells/0"][:] = LABEL_DATA
+
+    yaozarrs.validate_zarr_store(
+        yaozarrs.open_group(result, storage_options=credentialed_fs)
+    )
+    labels = zarr.open_array(
+        f"{result}/a/labels/cells/0", mode="r", storage_options=credentialed_fs
+    )
+    np.testing.assert_array_equal(labels[:], LABEL_DATA)
 
 
 def test_scene_labels_disconnected(tmp_path: Path) -> None:
@@ -217,6 +255,7 @@ def test_scene_label_written_afterwards(tmp_path: Path) -> None:
     dest = write_scene(
         tmp_path / "s.zarr", _label_scene(), {"a": (_image_linked_to_label(), DATA)}
     )
+    assert isinstance(dest, Path)
     LabelsBuilder(dest / "a" / "labels").write_label("cells", _label(), LABEL_DATA)
     yaozarrs.validate_zarr_store(dest)
 
@@ -395,6 +434,7 @@ def test_write_scene_without_images(tmp_path: Path) -> None:
         systems=[WORLD, other],
     )
     dest = write_scene(tmp_path / "s.zarr", scene, {})
+    assert isinstance(dest, Path)
     assert "scene" in _ome(dest)
     yaozarrs.validate_zarr_store(dest)
 

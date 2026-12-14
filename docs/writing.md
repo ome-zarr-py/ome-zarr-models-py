@@ -6,13 +6,21 @@ title: Writing OME-Zarr
 # Writing OME-Zarr
 
 [`yaozarrs.write.v05`][] and [`yaozarrs.write.v06`][] write complete OME-Zarr
-stores (metadata *and* array data) to a local directory.  Both have the same
-functions (use the one matching your metadata models), and v0.6 adds
+stores (metadata *and* array data) to a local directory or an S3 URI.  Both have
+the same functions (use the one matching your metadata models), and v0.6 adds
 [`write_scene`][yaozarrs.write.v06.write_scene] and
 [`SceneBuilder`][yaozarrs.write.v06.SceneBuilder], for
 [scenes](ome_zarr_guide/index.md#working-with-scenes).
 
 Writing needs an array backend, see [Array writer backends](#array-writer-backends).
+Remote destinations use the zarr-python writer by default (pass fsspec options
+with `storage_options=`, as in `open_group`).  `writer="tensorstore"` is also
+possible for remote destinations, but only for AWS S3 and GCS, using
+tensorstore's own credential lookup: it doesn't take `storage_options`, or use
+`AWS_ENDPOINT_URL` (so not for S3-compatible stores such as MinIO).
+S3 destinations need the `storage` extra (`pip install "yaozarrs[storage]"`).
+Other filesystems may additionally need their own fsspec package (e.g. `gcsfs`
+for `gs://`).
 
 ## The general pattern
 
@@ -50,8 +58,9 @@ arrays["0"][:] = data
 
 ## High level functions
 
-These take all the data at once, write it, and return the `Path` to the root of
-the store.
+These take all the data at once, write it, and return the path to the root of
+the store. Local destinations return a `pathlib.Path`; remote destinations return
+the URI string.
 
 | Function | Writes | |
 | -------- | ------ | - |
@@ -100,6 +109,7 @@ the arrays:
 - `"tensorstore"`: [tensorstore](https://github.com/google/tensorstore),
   `pip install "yaozarrs[write-tensorstore]"`
 - `"auto"` (the default): tensorstore if it's installed, zarr-python otherwise
+  (and always zarr-python for a remote destination)
 - your own function, see [Custom writers](#custom-writers)
 
 ## Custom writers

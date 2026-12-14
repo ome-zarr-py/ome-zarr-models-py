@@ -8,12 +8,12 @@ import itertools
 import math
 import sys
 from contextlib import nullcontext
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
     from contextlib import AbstractContextManager
-    from pathlib import Path
     from typing import Literal, TypeAlias
 
     import dask.array as da
@@ -21,8 +21,14 @@ if TYPE_CHECKING:
     import zarr
     from numpy.typing import DTypeLike
 
+    from ._groups import _RemotePath
+
     WriterName = Literal["zarr", "tensorstore", "auto"]
-    """The name of a built-in array backend ("auto": tensorstore, if installed)."""
+    """The name of a built-in array backend.
+
+    ("auto": tensorstore, if installed, else zarr-python, but always zarr-python for a
+    remote destination.)
+    """
     ZarrWriter: TypeAlias = WriterName | "CreateArrayFunc"
     """A built-in array backend, by name, or a custom array-creating function."""
     CompressionName = Literal["blosc-zstd", "blosc-lz4", "zstd", "none"]
@@ -58,7 +64,7 @@ class CreateArrayFunc(Protocol):
 
     def __call__(
         self,
-        path: Path,
+        path: Path | str,
         shape: tuple[int, ...],
         dtype: Any,
         chunks: tuple[int, ...],
@@ -72,8 +78,8 @@ class CreateArrayFunc(Protocol):
 
         Parameters
         ----------
-        path : Path
-            Path to create array
+        path : Path | str
+            Local path, or URI of a remote destination (e.g. `s3://...`).
         shape : tuple[int, ...]
             Array shape
         dtype : DTypeLike
@@ -146,7 +152,7 @@ def _calculate_auto_chunks(
 
 
 def _create_array_zarr(
-    path: Path,
+    path: Path | str,
     shape: tuple[int, ...],
     dtype: Any,
     chunks: tuple[int, ...],
@@ -155,10 +161,12 @@ def _create_array_zarr(
     dimension_names: list[str] | None,
     overwrite: bool,
     compression: CompressionName,
+    storage_options: dict[str, Any] | None = None,
 ) -> Any:
     """Create zarr array structure using zarr-python, return array object."""
     import zarr
     from zarr.codecs import BloscCodec, BytesCodec, ZstdCodec
+    from zarr.storage import FsspecStore
 
     serializer = BytesCodec(endian="little")
     if compression == "blosc-zstd":
@@ -172,8 +180,13 @@ def _create_array_zarr(
     else:
         raise ValueError(f"Unknown compression: {compression}")
 
+    store = (
+        FsspecStore.from_url(str(path), storage_options=storage_options)
+        if storage_options
+        else str(path)
+    )
     return zarr.create_array(
-        str(path),
+        store,
         shape=shape,
         chunks=chunks,
         shards=shards,
@@ -187,7 +200,7 @@ def _create_array_zarr(
 
 
 def _create_array_tensorstore(
-    path: Path,
+    path: Path | str,
     shape: tuple[int, ...],
     dtype: Any,
     chunks: tuple[int, ...],
@@ -236,9 +249,18 @@ def _create_array_tensorstore(
     except AttributeError:
         dtype_str = str(dtype)  # fallback
 
+    if "://" in str(path):
+        from fsspec import get_mapper
+
+        from yaozarrs._zarr import _fsmap_to_tensorstore_kvstore
+
+        kvstore = _fsmap_to_tensorstore_kvstore(get_mapper(str(path)))
+    else:
+        kvstore = {"driver": "file", "path": str(path)}
+
     spec = {
         "driver": "zarr3",
-        "kvstore": {"driver": "file", "path": str(path)},
+        "kvstore": kvstore,
         "schema": {
             "dtype": dtype_str,
             "domain": domain,
@@ -249,6 +271,39 @@ def _create_array_tensorstore(
         "delete_existing": overwrite,
     }
     return ts.open(spec).result()
+
+
+def _resolve_writer(writer: ZarrWriter, path: Path | _RemotePath) -> ZarrWriter:
+    """The writer to use at `path` (raising before anything is written, if none can).
+
+    Remote destinations default to zarr-python: tensorstore only writes to s3 or gcs,
+    and can't take `storage_options`.
+    """
+    if isinstance(path, Path):
+        return writer
+
+    if writer == "auto":
+        try:
+            return _get_create_func("zarr")
+        except ImportError as e:
+            if importlib.util.find_spec("tensorstore") and not _tensorstore_error(path):
+                raise ImportError(f"{e}  (Or pass writer='tensorstore'.)") from e
+            raise
+    if writer == "tensorstore" and (error := _tensorstore_error(path)):
+        raise ValueError(error)
+    return writer
+
+
+def _tensorstore_error(path: _RemotePath) -> str | None:
+    """Why the tensorstore writer can't write to `path` (None, if it can)."""
+    if str(path).split("://", 1)[0] not in ("s3", "s3a", "gs", "gcs"):
+        return f"TensorStore cannot write to {path}"
+    if path.storage_options:
+        return (
+            "The tensorstore writer does not support storage_options: "
+            "use writer='zarr'."
+        )
+    return None
 
 
 def _align_dask_chunks(data: da.Array, unit: tuple[int, ...]) -> da.Array:

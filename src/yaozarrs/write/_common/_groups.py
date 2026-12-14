@@ -9,20 +9,115 @@ import shutil
 import sys
 import time
 import uuid
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from pathlib import Path
+    from collections.abc import Iterator
 
     from pydantic import BaseModel
 
 
-def _atomic_write(path: Path, data: str) -> None:
-    """Replace the file at `path` with `data`, atomically.
+class _RemotePath:
+    """A key or prefix in an fsspec filesystem, with the `Path` methods writing uses."""
 
-    (`data` is written to a temporary file next to it, which is then renamed over
-    `path`: readers see either the old file or the new one, never a partial one.)
+    def __init__(
+        self,
+        uri: str,
+        fs: Any,
+        path: str,
+        storage_options: dict[str, Any] | None = None,
+    ) -> None:
+        self._uri = uri.rstrip("/")
+        self.fs = fs
+        self.path = path.rstrip("/")
+        self.storage_options = storage_options or {}
+
+    def __truediv__(self, part: str) -> _RemotePath:
+        return _RemotePath(
+            f"{self._uri}/{part}",
+            self.fs,
+            f"{self.path}/{part}",
+            self.storage_options,
+        )
+
+    def joinpath(self, *parts: str) -> _RemotePath:
+        result = self
+        for part in parts:
+            result = result / part
+        return result
+
+    def __str__(self) -> str:
+        return self._uri
+
+    def exists(self) -> bool:
+        # (array backends write through their own filesystem instance)
+        self.fs.invalidate_cache(self.path)
+        return bool(self.fs.exists(self.path))
+
+    def is_dir(self) -> bool:
+        return bool(self.fs.isdir(self.path))
+
+    def iterdir(self) -> Iterator[str]:
+        return iter(self.fs.ls(self.path, detail=False))
+
+    def mkdir(self, parents: bool = False, exist_ok: bool = False) -> None:
+        """Do nothing: object stores have no directories."""
+
+    def read_bytes(self) -> bytes:
+        return bytes(self.fs.cat_file(self.path))
+
+    def read_text(self) -> str:
+        return self.read_bytes().decode()
+
+    def write_bytes(self, data: bytes) -> None:
+        self.fs.pipe_file(self.path, data)
+
+
+def _as_path(
+    dest: str | os.PathLike | _RemotePath,
+    storage_options: dict[str, Any] | None = None,
+) -> Path | _RemotePath:
+    """Return a local `Path`, or a `_RemotePath` for a URI like `s3://...`."""
+    if isinstance(dest, (Path, _RemotePath)):
+        return dest
+    if "://" not in (uri := os.fspath(dest)):
+        return Path(uri)
+    try:
+        from fsspec.core import url_to_fs
+    except ImportError as e:
+        raise ImportError(
+            "Writing to a URI requires fsspec: 'pip install yaozarrs[storage]'"
+        ) from e
+    fs, path = url_to_fs(uri, **(storage_options or {}))
+    protocol = fs.protocol if isinstance(fs.protocol, str) else fs.protocol[0]
+    if protocol in ("file", "local"):
+        return Path(path)
+    return _RemotePath(uri, fs, path, storage_options)
+
+
+def _public_path(path: Path | _RemotePath) -> Path | str:
+    """A path to return to the user: a local `Path`, or a remote URI string."""
+    return path if isinstance(path, Path) else str(path)
+
+
+def _remove_tree(path: Path | _RemotePath, *, ignore_errors: bool = False) -> None:
+    if isinstance(path, Path):
+        shutil.rmtree(path, ignore_errors=ignore_errors)
+        return
+    # (an emptied prefix of an object store no longer exists, so may already be gone)
+    with contextlib.suppress(OSError) if ignore_errors else contextlib.nullcontext():
+        path.fs.rm(path.path, recursive=True)
+
+
+def _atomic_write(path: Path | _RemotePath, data: str) -> None:
+    """Replace the file at `path` with `data`.
+
+    Local files are replaced atomically; remote files use the filesystem's write.
     """
+    if not isinstance(path, Path):
+        path.write_bytes(data.encode())
+        return
     tmp = path.with_name(f".{path.name}.{uuid.uuid4().hex[:8]}.tmp")
     try:
         tmp.write_bytes(data.encode())
@@ -51,7 +146,9 @@ def _replace(src: Path, dst: Path, attempts: int = 8) -> None:
 
 
 def _write_group_json(
-    dest_path: Path, attributes: dict[str, Any] | None = None, indent: int | None = None
+    dest_path: Path | _RemotePath,
+    attributes: dict[str, Any] | None = None,
+    indent: int | None = None,
 ) -> None:
     """Write the `zarr.json` of a group at `dest_path` (with `attributes`, if any)."""
     zarr_json: dict[str, Any] = {"zarr_format": 3, "node_type": "group"}
@@ -61,7 +158,7 @@ def _write_group_json(
 
 
 def _create_zarr3_group(
-    dest_path: Path,
+    dest_path: Path | _RemotePath,
     ome_model: BaseModel | None = None,
     overwrite: bool = False,
     extra_attributes: dict[str, Any] | None = None,
@@ -79,7 +176,7 @@ def _create_zarr3_group(
                 f"Destination {dest_path} exists, but is not a Zarr group. "
                 "Refusing to overwrite.  Please delete manually."
             )
-        shutil.rmtree(dest_path, ignore_errors=True)
+        _remove_tree(dest_path, ignore_errors=True)
 
     dest_path.mkdir(parents=True, exist_ok=True)
     attrs: dict[str, Any] = {}
@@ -89,14 +186,13 @@ def _create_zarr3_group(
     _write_group_json(dest_path, attrs or None, indent=2)
 
 
-def _update_zarr3_group(dest_path: Path, ome_model: BaseModel) -> None:
+def _update_zarr3_group(dest_path: Path | _RemotePath, ome_model: BaseModel) -> None:
     """Update the ome metadata in an existing zarr group."""
     zarr_json_path = dest_path / "zarr.json"
     if not zarr_json_path.exists():
         raise FileNotFoundError(f"Zarr group metadata not found at {zarr_json_path}")
 
-    with open(zarr_json_path) as f:
-        zarr_json = json.load(f)
+    zarr_json = json.loads(zarr_json_path.read_text())
 
     # Preserve existing extra attributes (non-ome keys)
     existing_attrs = zarr_json.get("attributes", {})
@@ -106,7 +202,7 @@ def _update_zarr3_group(dest_path: Path, ome_model: BaseModel) -> None:
     _atomic_write(zarr_json_path, json.dumps(zarr_json, indent=2))
 
 
-def _rewrite_zarr3_group(dest_path: Path, ome_model: BaseModel) -> None:
+def _rewrite_zarr3_group(dest_path: Path | _RemotePath, ome_model: BaseModel) -> None:
     """(Re)write the group at `dest_path`, keeping any non-ome attributes it has.
 
     Unlike `_update_zarr3_group`, the group's zarr.json needn't exist yet, and is
@@ -120,7 +216,7 @@ def _rewrite_zarr3_group(dest_path: Path, ome_model: BaseModel) -> None:
     _write_group_json(dest_path, {"ome": ome, **extra}, indent=2)
 
 
-def _ensure_parent_groups(root: Path, path: str) -> None:
+def _ensure_parent_groups(root: Path | _RemotePath, path: str) -> None:
     """Create plain groups for each intermediate node of `path` below `root`.
 
     (Zarr v3 has no implicit groups, so e.g. `root/a/` needs a `zarr.json` of its own

@@ -57,6 +57,7 @@ written_path = write_image(
     compression="blosc-zstd",
     overwrite=True,
 )
+assert isinstance(written_path, Path)  # (a local `dest` gives a Path)
 
 print(f"\n✅ Image written to: {written_path}")
 print("   Files created:")

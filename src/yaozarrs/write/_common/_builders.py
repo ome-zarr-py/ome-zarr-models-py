@@ -7,16 +7,24 @@ model classes (as class attributes) and its own public docstrings.
 from __future__ import annotations
 
 import json
-import shutil
 from enum import Enum
-from pathlib import Path
+from functools import partial
 from typing import TYPE_CHECKING, Any, ClassVar, Generic, TypeGuard, TypeVar, cast
 
-from ._arrays import _get_create_func, _resolve_chunks, _write_to_arrays
+from ._arrays import (
+    _create_array_zarr,
+    _get_create_func,
+    _resolve_chunks,
+    _resolve_writer,
+    _write_to_arrays,
+)
 from ._groups import (
+    _as_path,
     _atomic_write,
     _create_zarr3_group,
     _ensure_parent_groups,
+    _public_path,
+    _remove_tree,
     _rewrite_zarr3_group,
     _update_zarr3_group,
     _write_group_json,
@@ -38,6 +46,7 @@ LabelImage = TypeVar("LabelImage")
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping, Sequence
     from os import PathLike
+    from pathlib import Path
     from typing import Literal, Self, TypeAlias
 
     from pydantic import BaseModel
@@ -51,6 +60,7 @@ if TYPE_CHECKING:
         ShapeLike,
         ZarrWriter,
     )
+    from ._groups import _RemotePath
 
     # (image, data) or (image, specs) pairs
     ImageWithDatasets: TypeAlias = tuple[Image, ArrayOrPyramid]
@@ -152,7 +162,7 @@ def _check_label_dtypes(datasets_seq: Sequence[Any], context: str) -> None:
 
 
 def _prepare_image(
-    dest: Path,
+    dest: str | PathLike | _RemotePath,
     image: Any,
     datasets: ShapeAndDTypeOrPyramid,
     *,
@@ -163,14 +173,18 @@ def _prepare_image(
     writer: ZarrWriter = "auto",
     overwrite: bool = False,
     compression: CompressionName = "blosc-zstd",
-) -> tuple[Path, dict[str, Any]]:
+    storage_options: dict[str, Any] | None = None,
+) -> tuple[Path | str, dict[str, Any]]:
     """Create the Image group and its (empty) arrays; see `vNN.prepare_image`."""
     multiscale, specs = _check_image_args(
         image, datasets, image_type, chunks=chunks, shards=shards
     )
     datasets_seq = cast("Sequence[ShapeAndDType]", specs)
-    create_func = _get_create_func(writer)
-    dest_path = Path(dest)
+    dest_path = _as_path(dest, storage_options)
+    create_func = _get_create_func(_resolve_writer(writer, dest_path))
+    options = getattr(dest_path, "storage_options", None)
+    if options and create_func is _create_array_zarr:
+        create_func = partial(_create_array_zarr, storage_options=options)
     _create_zarr3_group(dest_path, image, overwrite, extra_attributes=extra_attributes)
 
     # (every version's Multiscale has `axes`: in v0.6, those of the intrinsic
@@ -185,7 +199,7 @@ def _prepare_image(
     ):
         dtype = np.dtype(dtype_spec)  # (an np.dtype, which every backend accepts)
         arrays[dataset_meta.path] = create_func(
-            path=dest_path / dataset_meta.path,
+            path=_public_path(dest_path / dataset_meta.path),
             shape=shape,
             dtype=dtype,
             chunks=_resolve_chunks(shape, dtype, chunks),
@@ -195,11 +209,11 @@ def _prepare_image(
             compression=compression,
         )
 
-    return dest_path, arrays
+    return _public_path(dest_path), arrays
 
 
 def _write_image(
-    dest: Path,
+    dest: str | PathLike | _RemotePath,
     image: Any,
     datasets: ArrayOrPyramid,
     *,
@@ -213,7 +227,8 @@ def _write_image(
     shards: tuple[int, ...] | None = None,
     compression: CompressionName = "blosc-zstd",
     progress: bool = False,
-) -> Path:
+    storage_options: dict[str, Any] | None = None,
+) -> Path | str:
     """Write an Image group with data (and labels); see `vNN.write_image`."""
     _, datasets_seq = _check_image_args(
         image, datasets, image_type, chunks=chunks, shards=shards
@@ -226,8 +241,9 @@ def _write_image(
         _check_label_dtypes(label_seq, context)
 
     specs: list[ShapeAndDType] = [(arr.shape, arr.dtype) for arr in datasets_seq]
-    dest_path, arrays = _prepare_image(
-        dest,
+    dest_path = _as_path(dest, storage_options)
+    _, arrays = _prepare_image(
+        dest_path,
         image,
         specs,
         image_type=image_type,
@@ -257,7 +273,7 @@ def _write_image(
                 label_name, label_image, label_datasets, progress=progress
             )
 
-    return dest_path
+    return _public_path(dest_path)
 
 
 def _write_plate(
@@ -273,7 +289,8 @@ def _write_plate(
     shards: tuple[int, ...] | None = None,
     compression: CompressionName = "blosc-zstd",
     progress: bool = False,
-) -> Path:
+    storage_options: dict[str, Any] | None = None,
+) -> Path | str:
     """Write a Plate group with data; see `vNN.write_plate`."""
     plate_obj = _merge_plate_metadata(images, plate, builder_type._plate_type)
     builder = builder_type(
@@ -285,6 +302,7 @@ def _write_plate(
         shards=shards,
         overwrite=overwrite,
         compression=compression,
+        storage_options=storage_options,
     )
 
     # Group images by well: {(row, col): {fov: (Image, datasets)}}
@@ -315,7 +333,8 @@ def _write_bioformats2raw(
     shards: tuple[int, ...] | None = None,
     compression: CompressionName = "blosc-zstd",
     progress: bool = False,
-) -> Path:
+    storage_options: dict[str, Any] | None = None,
+) -> Path | str:
     """Write a bioformats2raw group with data; see `vNN.write_bioformats2raw`."""
     # (check every series first, so a bad one doesn't leave a partial store behind)
     for series_name, (image_model, datasets) in images.items():
@@ -328,7 +347,7 @@ def _write_bioformats2raw(
             shards,
         )
     # (unlike a builder, a one-shot write doesn't add to a collection already there)
-    if not overwrite and Path(dest).exists():
+    if not overwrite and _as_path(dest, storage_options).exists():
         raise FileExistsError(
             f"Zarr group already exists at {dest}. Use overwrite=True to replace it."
         )
@@ -342,6 +361,7 @@ def _write_bioformats2raw(
         shards=shards,
         overwrite=overwrite,
         compression=compression,
+        storage_options=storage_options,
     )
 
     for series_name, (image_model, datasets) in images.items():
@@ -357,16 +377,18 @@ class _BuilderBase:
 
     def __init__(
         self,
-        dest: str | PathLike,
+        dest: str | PathLike | _RemotePath,
         *,
         writer: ZarrWriter,
         chunks: ShapeLike | Literal["auto"] | None,
         shards: ShapeLike | None,
         overwrite: bool,
         compression: CompressionName,
+        storage_options: dict[str, Any] | None = None,
     ) -> None:
-        self._dest = Path(dest)
-        self._writer: ZarrWriter = writer
+        self._dest = _as_path(dest, storage_options)
+        self._storage_options = storage_options
+        self._writer: ZarrWriter = _resolve_writer(writer, self._dest)
         self._chunks: ShapeLike | Literal["auto"] | None = chunks
         self._shards = shards
         self._overwrite = overwrite
@@ -477,6 +499,7 @@ class Bf2RawBuilderBase(_BuilderBase, Generic[Image]):
         shards: ShapeLike | None = None,
         overwrite: bool = False,
         compression: CompressionName = "blosc-zstd",
+        storage_options: dict[str, Any] | None = None,
     ) -> None:
         super().__init__(
             dest,
@@ -485,6 +508,7 @@ class Bf2RawBuilderBase(_BuilderBase, Generic[Image]):
             shards=shards,
             overwrite=overwrite,
             compression=compression,
+            storage_options=storage_options,
         )
         self._ome_xml = ome_xml
         self._extra_attributes = extra_attributes
@@ -499,9 +523,9 @@ class Bf2RawBuilderBase(_BuilderBase, Generic[Image]):
         self._initialized = bool(self._written_series)
 
     @property
-    def root_path(self) -> Path:
+    def root_path(self) -> Path | str:
         """Path to the root of the bioformats2raw hierarchy."""
-        return self._dest
+        return _public_path(self._dest)
 
     @property
     def series(self) -> tuple[str, ...]:
@@ -520,7 +544,7 @@ class Bf2RawBuilderBase(_BuilderBase, Generic[Image]):
         chunks: ShapeLike | Literal["auto"] | _Default | None = _Default.BUILDER,
         shards: ShapeLike | _Default | None = _Default.BUILDER,
         compression: CompressionName | _Default = _Default.BUILDER,
-    ) -> tuple[Path, dict[str, Any]]:
+    ) -> tuple[Path | str, dict[str, Any]]:
         """Create a series now, with empty arrays, and add it to the collection.
 
         The series' group and arrays are created first, and only then is the series
@@ -549,10 +573,10 @@ class Bf2RawBuilderBase(_BuilderBase, Generic[Image]):
 
         Returns
         -------
-        tuple[Path, dict[str, Any]]
-            The path of the series' group, and its arrays by dataset path (e.g.
-            "0").  The array type depends on the configured writer (zarr.Array or
-            tensorstore.TensorStore).
+        tuple[Path | str, dict[str, Any]]
+            The path of the series' group (a URI string for a remote `dest`), and
+            its arrays by dataset path (e.g. "0").  The array type depends on the
+            configured writer (zarr.Array or tensorstore.TensorStore).
 
         Raises
         ------
@@ -580,7 +604,7 @@ class Bf2RawBuilderBase(_BuilderBase, Generic[Image]):
         )
         series = {name: (image, specs, options)}
         arrays = self._create_series(series)
-        return self._dest / name, arrays[name]
+        return _public_path(self._dest / name), arrays[name]
 
     def write_image(
         self,
@@ -674,7 +698,7 @@ class Bf2RawBuilderBase(_BuilderBase, Generic[Image]):
         self._series[name] = (image, datasets_seq)
         return self
 
-    def prepare(self) -> tuple[Path, dict[str, Any]]:
+    def prepare(self) -> tuple[Path | str, dict[str, Any]]:
         """Create the Zarr hierarchy and return array handles.
 
         Creates the series registered with `add_series()` since the last call (with
@@ -687,7 +711,7 @@ class Bf2RawBuilderBase(_BuilderBase, Generic[Image]):
 
         Returns
         -------
-        tuple[Path, dict[str, Any]]
+        tuple[Path | str, dict[str, Any]]
             A tuple of (root_path, arrays) where `arrays` maps composite keys
             like `"0/0"` (series name / dataset path) to array objects. The
             array type depends on the configured writer (zarr.Array or
@@ -717,7 +741,7 @@ class Bf2RawBuilderBase(_BuilderBase, Generic[Image]):
             for name, series_arrays in arrays.items()
             for dataset_path, arr in series_arrays.items()
         }
-        return self._dest, all_arrays
+        return _public_path(self._dest), all_arrays
 
     def __repr__(self) -> str:
         total_images = len(self._series) + len(self._written_series)
@@ -747,7 +771,7 @@ class Bf2RawBuilderBase(_BuilderBase, Generic[Image]):
         (If creating any of them fails, what was created of them is deleted, and so is
         `dest`, if it had no series yet.)
         """
-        created: list[Path] = []
+        created: list[Path | _RemotePath] = []
         try:
             self._ensure_initialized()
             arrays: dict[str, dict[str, Any]] = {}
@@ -772,11 +796,11 @@ class Bf2RawBuilderBase(_BuilderBase, Generic[Image]):
             self._update_ome_series(series)
         except BaseException:
             for path in created:
-                shutil.rmtree(path, ignore_errors=True)
+                _remove_tree(path, ignore_errors=True)
             if self._initialized and not self._written_series:
                 # (`dest` is this builder's, and holds no series: leave nothing behind,
                 # so that the same call can simply be run again)
-                shutil.rmtree(self._dest, ignore_errors=True)
+                _remove_tree(self._dest, ignore_errors=True)
                 self._initialized = False
             raise
         return arrays
@@ -808,7 +832,7 @@ class Bf2RawBuilderBase(_BuilderBase, Generic[Image]):
                         f"Destination {dest} exists, but is not a Zarr group. "
                         "Refusing to overwrite.  Please delete manually."
                     )
-                shutil.rmtree(dest)
+                _remove_tree(dest)
         dest.mkdir(parents=True, exist_ok=True)
         self._initialized = True
 
@@ -882,6 +906,7 @@ class PlateBuilderBase(_BuilderBase, Generic[Image]):
         shards: ShapeLike | None = None,
         overwrite: bool = False,
         compression: CompressionName = "blosc-zstd",
+        storage_options: dict[str, Any] | None = None,
     ) -> None:
         super().__init__(
             dest,
@@ -890,6 +915,7 @@ class PlateBuilderBase(_BuilderBase, Generic[Image]):
             shards=shards,
             overwrite=overwrite,
             compression=compression,
+            storage_options=storage_options,
         )
         if plate is not None:
             _check_model(plate, self._plate_type, "plate: ")
@@ -908,9 +934,9 @@ class PlateBuilderBase(_BuilderBase, Generic[Image]):
         ] = {}
 
     @property
-    def root_path(self) -> Path:
+    def root_path(self) -> Path | str:
         """Path to the root of the plate hierarchy."""
-        return self._dest
+        return _public_path(self._dest)
 
     def write_well(
         self,
@@ -1019,7 +1045,7 @@ class PlateBuilderBase(_BuilderBase, Generic[Image]):
         self._wells[f"{row}/{col}"] = normalized_fields
         return self
 
-    def prepare(self) -> tuple[Path, dict[str, Any]]:
+    def prepare(self) -> tuple[Path | str, dict[str, Any]]:
         """Create the Zarr hierarchy and return array handles.
 
         Creates the complete Plate structure including plate metadata (auto-
@@ -1032,7 +1058,7 @@ class PlateBuilderBase(_BuilderBase, Generic[Image]):
 
         Returns
         -------
-        tuple[Path, dict[str, Any]]
+        tuple[Path | str, dict[str, Any]]
             A tuple of (root_path, arrays) where `arrays` maps composite keys
             like `"A/1/0/0"` (well_path / field / dataset_path) to array
             objects. The array type depends on the configured writer
@@ -1062,7 +1088,7 @@ class PlateBuilderBase(_BuilderBase, Generic[Image]):
             self._create_well_group(well_path, list(fields))
             for fov, (image_model, datasets) in fields.items():
                 all_arrays.update(self._prepare(image_model, datasets, well_path, fov))
-        return self._dest, all_arrays
+        return _public_path(self._dest), all_arrays
 
     def __repr__(self) -> str:
         total_wells = len(self._wells) + len(self._written_wells_data)
@@ -1168,13 +1194,14 @@ class LabelsBuilderBase(_BuilderBase, Generic[LabelImage]):
 
     def __init__(
         self,
-        dest: str | PathLike,
+        dest: str | PathLike | _RemotePath,
         *,
         writer: ZarrWriter = "auto",
         chunks: ShapeLike | Literal["auto"] | None = "auto",
         shards: ShapeLike | None = None,
         overwrite: bool = False,
         compression: CompressionName = "blosc-zstd",
+        storage_options: dict[str, Any] | None = None,
     ) -> None:
         super().__init__(
             dest,
@@ -1183,6 +1210,7 @@ class LabelsBuilderBase(_BuilderBase, Generic[LabelImage]):
             shards=shards,
             overwrite=overwrite,
             compression=compression,
+            storage_options=storage_options,
         )
         # For prepare-only workflow: {label_name: (LabelImage, specs)}
         self._labels: dict[str, tuple[LabelImage, ShapeAndDTypeOrPyramid]] = {}
@@ -1191,9 +1219,9 @@ class LabelsBuilderBase(_BuilderBase, Generic[LabelImage]):
         self._preexisting_labels: list[str] = self._load_existing_labels()
 
     @property
-    def root_path(self) -> Path:
+    def root_path(self) -> Path | str:
         """Path to the labels group."""
-        return self._dest
+        return _public_path(self._dest)
 
     def write_label(
         self,
@@ -1287,7 +1315,7 @@ class LabelsBuilderBase(_BuilderBase, Generic[LabelImage]):
         self._labels[name] = (label_image, specs_seq)
         return self
 
-    def prepare(self) -> tuple[Path, dict[str, Any]]:
+    def prepare(self) -> tuple[Path | str, dict[str, Any]]:
         """Create the Zarr hierarchy and return array handles.
 
         Creates the complete labels group structure including LabelsGroup
@@ -1299,7 +1327,7 @@ class LabelsBuilderBase(_BuilderBase, Generic[LabelImage]):
 
         Returns
         -------
-        tuple[Path, dict[str, Any]]
+        tuple[Path | str, dict[str, Any]]
             A tuple of (root_path, arrays) where `arrays` maps composite keys
             like `"cells/0"` (label name / dataset path) to array objects. The
             array type depends on the configured writer (zarr.Array or
@@ -1327,7 +1355,7 @@ class LabelsBuilderBase(_BuilderBase, Generic[LabelImage]):
         all_arrays: dict[str, Any] = {}
         for label_name, (label_image, datasets) in self._labels.items():
             all_arrays.update(self._prepare(label_image, datasets, label_name))
-        return self._dest, all_arrays
+        return _public_path(self._dest), all_arrays
 
     def __repr__(self) -> str:
         total_labels = len(self._labels) + len(self._written_labels)
@@ -1340,8 +1368,7 @@ class LabelsBuilderBase(_BuilderBase, Generic[LabelImage]):
             return []
 
         try:
-            with open(zarr_json_path) as f:
-                data = json.load(f)
+            data = json.loads(zarr_json_path.read_text())
             labels = data.get("attributes", {}).get("ome", {}).get("labels", [])
             return labels if isinstance(labels, list) else []
         except (json.JSONDecodeError, KeyError):

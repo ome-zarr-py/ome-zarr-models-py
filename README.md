@@ -364,8 +364,8 @@ whichever backend you choose:
 #### Write OME-Zarr stores
 
 `yaozarrs.write.v05` and `yaozarrs.write.v06` write complete stores (images,
-labels, plates, bioformats2raw layouts, and v0.6 scenes) to a local directory,
-from your metadata and array data.
+labels, plates, bioformats2raw layouts, and v0.6 scenes) to a local directory or
+an S3 URI, from your metadata and array data.
 
 ```python
 import numpy as np
@@ -385,8 +385,9 @@ write.v05.write_image("example.ome.zarr", image, data)
 ```
 
 The default, `writer="auto"`, uses `tensorstore` if it's installed, and
-`zarr-python` otherwise. Pass `writer="zarr"`, `writer="tensorstore"`, or your
-own array-creation function to choose.
+`zarr-python` otherwise (always `zarr-python` for a remote destination). Pass
+`writer="zarr"`, `writer="tensorstore"`, or your own array-creation function to
+choose.
 
 The `write_*` functions take all the data at once. When you don't have it all
 up front, or want more control over how it's written, use the builders

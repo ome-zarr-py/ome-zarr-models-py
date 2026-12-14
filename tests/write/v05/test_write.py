@@ -8,6 +8,7 @@ import importlib.util
 import json
 import math
 import sys
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from unittest.mock import Mock
 
@@ -29,7 +30,6 @@ from yaozarrs.write.v05 import (
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
-    from pathlib import Path
 
     from yaozarrs.write.v05._write import (
         CompressionName,
@@ -133,6 +133,245 @@ def _make_label_image() -> v05.LabelImage:
 # =============================================================================
 # write_image tests
 # =============================================================================
+
+
+def test_write_image_remote_store(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    zarr = pytest.importorskip("zarr")
+    monkeypatch.chdir(tmp_path)
+    dest = f"memory://{tmp_path.name}/image.zarr"
+    image = _make_image("remote", {"y": 1.0, "x": 1.0})
+    data = np.array([[1, 2], [3, 4]], dtype=np.uint16)
+
+    result = write_image(dest, image, data, writer="zarr")
+    assert isinstance(result, str)
+    assert result == dest
+
+    yaozarrs.validate_zarr_store(dest)
+    np.testing.assert_array_equal(zarr.open_array(f"{dest}/0", mode="r")[:], data)
+    with pytest.raises(FileExistsError):
+        write_image(dest, image, data, writer="zarr")
+    replacement = np.array([[5, 6], [7, 8]], dtype=np.uint16)
+    write_image(dest, image, replacement, writer="zarr", overwrite=True)
+    np.testing.assert_array_equal(
+        zarr.open_array(f"{dest}/0", mode="r")[:], replacement
+    )
+
+
+def test_write_remote_hierarchies(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    zarr = pytest.importorskip("zarr")
+    monkeypatch.chdir(tmp_path)
+    root = f"memory://{tmp_path.name}"
+    image = _make_image("remote", {"y": 1.0, "x": 1.0})
+    data = np.array([[1, 2], [3, 4]], dtype=np.uint16)
+
+    plate = f"{root}/plate.zarr"
+    result = write_plate(plate, {("A", "06", "0"): (image, data)}, writer="zarr")
+    assert isinstance(result, str)
+    builder = PlateBuilder(plate, writer="zarr")
+    builder.write_well("A", "07", {"0": (image, data)})
+    assert isinstance(builder.root_path, str)
+    yaozarrs.validate_zarr_store(plate)
+    np.testing.assert_array_equal(
+        zarr.open_array(f"{plate}/A/07/0/0", mode="r")[:], data
+    )
+
+    collection = f"{root}/collection.zarr"
+    builder = Bf2RawBuilder(collection, writer="zarr", ome_xml="<OME/>")
+    builder.write_image("0", image, data)
+    Bf2RawBuilder(collection, writer="zarr").write_image("1", image, data)
+    series, _ = Bf2RawBuilder(collection, writer="zarr").prepare_series(
+        "2", image, (data.shape, data.dtype)
+    )
+    assert isinstance(series, str)
+    yaozarrs.validate_zarr_store(collection)
+    np.testing.assert_array_equal(
+        zarr.open_array(f"{collection}/1/0", mode="r")[:], data
+    )
+
+    labels = f"{root}/labels.zarr"
+    label = _make_label_image()
+    LabelsBuilder(labels, writer="zarr").write_label("cells", label, data)
+    builder = LabelsBuilder(labels, writer="zarr")
+    builder.write_label("nuclei", label, data)
+    assert isinstance(builder.root_path, str)
+    np.testing.assert_array_equal(
+        zarr.open_array(f"{labels}/nuclei/0", mode="r")[:], data
+    )
+
+
+def test_write_image_file_uri(tmp_path: Path) -> None:
+    pytest.importorskip("fsspec")
+    pytest.importorskip("zarr")
+    image = _make_image("local", {"y": 1.0, "x": 1.0})
+    data = np.array([[1, 2], [3, 4]], dtype=np.uint16)
+
+    result = write_image(f"{tmp_path.as_uri()}/img.zarr", image, data, writer="zarr")
+
+    assert isinstance(result, Path)
+    assert (tmp_path / "img.zarr" / "zarr.json").exists()
+    yaozarrs.validate_zarr_store(result)
+
+
+def test_overwrite_remote_collection(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pytest.importorskip("zarr")
+    monkeypatch.chdir(tmp_path)
+    dest = f"memory://{tmp_path.name}/collection.zarr"
+    image = _make_image("remote", {"y": 1.0, "x": 1.0})
+    data = np.array([[1, 2], [3, 4]], dtype=np.uint16)
+    Bf2RawBuilder(dest, writer="zarr").write_image("0", image, data)
+
+    Bf2RawBuilder(dest, writer="zarr", overwrite=True).write_image("1", image, data)
+
+    assert Bf2RawBuilder(dest, writer="zarr").series == ("1",)
+    yaozarrs.validate_zarr_store(dest)
+
+
+def test_failed_first_remote_series_leaves_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fsspec = pytest.importorskip("fsspec")
+    pytest.importorskip("zarr")
+    monkeypatch.chdir(tmp_path)
+    dest = f"memory://{tmp_path.name}/collection.zarr"
+    image = _make_image("remote", {"y": 1.0, "x": 1.0})
+    data = np.array([[1, 2], [3, 4]], dtype=np.uint16)
+    failing_writer = Mock(side_effect=RuntimeError("disk full"))
+
+    with pytest.raises(RuntimeError, match="disk full"):
+        Bf2RawBuilder(dest, writer=failing_writer).write_image("0", image, data)
+    fs, path = fsspec.core.url_to_fs(dest)
+    assert not fs.exists(path)
+
+    Bf2RawBuilder(dest, writer="zarr").write_image("0", image, data)  # (retry)
+    yaozarrs.validate_zarr_store(dest)
+
+
+def test_unsupported_remote_writer_preserves_existing_image(tmp_path: Path) -> None:
+    zarr = pytest.importorskip("zarr")
+    pytest.importorskip("tensorstore")
+    dest = f"memory://{tmp_path.name}/preserve.zarr"
+    image = _make_image("remote", {"y": 1.0, "x": 1.0})
+    data = np.array([[1, 2], [3, 4]], dtype=np.uint16)
+    write_image(dest, image, data, writer="zarr")
+
+    with pytest.raises(ValueError):
+        write_image(dest, image, data, writer="tensorstore", overwrite=True)
+    with pytest.raises(ValueError):
+        PlateBuilder(dest, writer="tensorstore", overwrite=True)
+
+    np.testing.assert_array_equal(zarr.open_array(f"{dest}/0", mode="r")[:], data)
+
+
+def test_write_with_storage_options(
+    tmp_path: Path, credentialed_fs: dict[str, Any]
+) -> None:
+    zarr = pytest.importorskip("zarr")
+    image = _make_image("remote", {"y": 1.0, "x": 1.0})
+    data = np.array([[1, 2], [3, 4]], dtype=np.uint16)
+    root = f"tokenmem://{tmp_path.name}"
+    dest = f"{root}/image.zarr"
+
+    with pytest.raises(PermissionError):
+        write_image(dest, image, data, writer="zarr")
+
+    result = write_image(
+        dest, image, data, writer="zarr", storage_options=credentialed_fs
+    )
+    assert isinstance(result, str)
+    yaozarrs.validate_zarr_store(
+        yaozarrs.open_group(result, storage_options=credentialed_fs)
+    )
+    array = zarr.open_array(f"{dest}/0", mode="r", storage_options=credentialed_fs)
+    np.testing.assert_array_equal(array[:], data)
+
+    plate = f"{root}/plate.zarr"
+    images = {("A", "06", "0"): (image, data)}
+    write_plate(plate, images, writer="zarr", storage_options=credentialed_fs)
+    builder = PlateBuilder(plate, writer="zarr", storage_options=credentialed_fs)
+    builder.write_well("A", "07", {"0": (image, data)})
+    yaozarrs.validate_zarr_store(
+        yaozarrs.open_group(plate, storage_options=credentialed_fs)
+    )
+    array = zarr.open_array(
+        f"{plate}/A/07/0/0", mode="r", storage_options=credentialed_fs
+    )
+    np.testing.assert_array_equal(array[:], data)
+
+
+def test_tensorstore_rejects_storage_options() -> None:
+    pytest.importorskip("tensorstore")
+    pytest.importorskip("s3fs")
+    image = _make_image("remote", {"y": 1.0, "x": 1.0})
+    dest = "s3://example-bucket/image.zarr"
+    options = {"anon": True}
+
+    with pytest.raises(ValueError):
+        prepare_image(
+            dest, image, YX_SPEC, writer="tensorstore", storage_options=options
+        )
+    with pytest.raises(ValueError):
+        PlateBuilder(dest, writer="tensorstore", storage_options=options)
+
+
+def test_remote_default_writer(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, credentialed_fs: dict[str, Any]
+) -> None:
+    # (the default writer is zarr-python for remote destinations, even when
+    # tensorstore, which "auto" prefers locally, is installed)
+    zarr = pytest.importorskip("zarr")
+    monkeypatch.chdir(tmp_path)
+    image = _make_image("remote", {"y": 1.0, "x": 1.0})
+    data = np.array([[1, 2], [3, 4]], dtype=np.uint16)
+
+    dest = f"memory://{tmp_path.name}/image.zarr"
+    write_image(dest, image, data)
+    np.testing.assert_array_equal(zarr.open_array(f"{dest}/0", mode="r")[:], data)
+
+    plate = f"memory://{tmp_path.name}/plate.zarr"
+    PlateBuilder(plate).write_well("A", "1", {"0": (image, data)})
+    yaozarrs.validate_zarr_store(plate)
+
+    dest = f"tokenmem://{tmp_path.name}/credentialed.zarr"
+    write_image(dest, image, data, storage_options=credentialed_fs)
+    array = zarr.open_array(f"{dest}/0", mode="r", storage_options=credentialed_fs)
+    np.testing.assert_array_equal(array[:], data)
+
+
+@pytest.mark.parametrize(
+    ("dest", "storage_options", "suggests_tensorstore"),
+    [
+        ("s3://example-bucket/image.zarr", None, True),
+        ("s3://example-bucket/image.zarr", {"anon": True}, False),
+        ("memory://no-zarr/image.zarr", None, False),
+    ],
+    ids=["s3", "s3-storage-options", "memory"],
+)
+def test_remote_default_writer_without_zarr(
+    monkeypatch: pytest.MonkeyPatch,
+    dest: str,
+    storage_options: dict[str, Any] | None,
+    suggests_tensorstore: bool,
+) -> None:
+    # (tensorstore is suggested only where it could write instead)
+    pytest.importorskip("s3fs")
+    pytest.importorskip("tensorstore")
+    monkeypatch.setitem(sys.modules, "zarr", None)  # (as if it weren't installed)
+    image = _make_image("remote", {"y": 1.0, "x": 1.0})
+    data = np.zeros((2, 2), dtype=np.uint16)
+
+    for write in (
+        lambda: write_image(dest, image, data, storage_options=storage_options),
+        lambda: PlateBuilder(dest, storage_options=storage_options),
+    ):
+        with pytest.raises(ImportError) as excinfo:
+            write()
+        assert ("writer='tensorstore'" in str(excinfo.value)) is suggests_tensorstore
 
 
 @pytest.mark.parametrize("writer", WRITERS)
@@ -363,6 +602,7 @@ def test_write_dask_tensorstore_streams(
         chunks=(4, 32, 32),
         writer="tensorstore",
     )
+    assert isinstance(dest, Path)
     zarr = pytest.importorskip("zarr")
     np.testing.assert_array_equal(zarr.open_array(dest / "0")[:], ref)
 
@@ -404,9 +644,12 @@ def test_write_dask_pyramid_computes_source_once(
     levels = [source, source[:, ::2, ::2], source[:, ::4, ::4]]
     if via == "write_image":
         dest = write_image(tmp_path / "dask.zarr", image, levels, writer=writer)
+        assert isinstance(dest, Path)
     else:
         builder = Bf2RawBuilder(tmp_path / "dask.zarr", writer=writer)
-        dest = builder.write_image("0", image, levels).root_path / "0"
+        root = builder.write_image("0", image, levels).root_path
+        assert isinstance(root, Path)
+        dest = root / "0"
     assert len(reads) == source.npartitions
     zarr = pytest.importorskip("zarr")
     for i, level in enumerate(levels):
@@ -429,12 +672,12 @@ class _IndexOnlyArray:
 
 
 def _index_only_writer(
-    created: dict[Path, _IndexOnlyArray], **attrs: Any
+    created: dict[Path | str, _IndexOnlyArray], **attrs: Any
 ) -> CreateArrayFunc:
     """Return a custom writer that records the arrays it creates in `created`."""
 
     def create(
-        path: Path,
+        path: Path | str,
         shape: tuple[int, ...],
         dtype: Any,
         chunks: tuple[int, ...],
@@ -526,7 +769,7 @@ def test_custom_writer_index_only_array(
     """A custom array only needs numpy-style indexing, on every write path."""
     dest = tmp_path / "custom.zarr"
     ref = np.random.randint(1, 1000, size=(8, 16)).astype("uint16")
-    created: dict[Path, _IndexOnlyArray] = {}
+    created: dict[Path | str, _IndexOnlyArray] = {}
     write(dest, _as_input(kind, ref), _index_only_writer(created))
     np.testing.assert_array_equal(created[dest / array_path][:], ref)
 
@@ -549,7 +792,7 @@ def test_custom_writer_dask_written_in_one_call(tmp_path: Path, attrs: dict) -> 
     """
     dest = tmp_path / "custom.zarr"
     ref = np.random.randint(1, 1000, size=(8, 16)).astype("uint16")
-    created: dict[Path, _IndexOnlyArray] = {}
+    created: dict[Path | str, _IndexOnlyArray] = {}
     write_image(
         dest,
         _make_yx_image(),
@@ -573,7 +816,7 @@ def test_custom_writer_needs_no_backend(
     for backend in ("zarr", "tensorstore"):
         monkeypatch.setitem(sys.modules, backend, None)  # `import backend` now raises
     dest = tmp_path / "custom.zarr"
-    created: dict[Path, _IndexOnlyArray] = {}
+    created: dict[Path | str, _IndexOnlyArray] = {}
     write_image(dest, _make_yx_image(), data, writer=_index_only_writer(created))
     np.testing.assert_array_equal(created[dest / "0"][:], ref)
 
@@ -1473,8 +1716,7 @@ def test_write_doctests_parametrized(
         optionflags=doctest.ELLIPSIS | doctest.REPORTING_FLAGS
     )
 
-    # put all paths inside the test tmp_path
-    monkeypatch.setattr(_write, "Path", lambda p: tmp_path / p)
+    monkeypatch.chdir(tmp_path)
     runner.run(case)
     if runner.failures > 0:
         captured = capsys.readouterr().out.split("******************")[-1]

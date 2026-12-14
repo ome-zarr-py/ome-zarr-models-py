@@ -10,6 +10,7 @@ import doctest
 import importlib.metadata
 import importlib.util
 import json
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -28,8 +29,6 @@ from yaozarrs.write.v06 import (
 )
 
 if TYPE_CHECKING:
-    from pathlib import Path
-
     from yaozarrs.write.v06._write import ZarrWriter
 
 np = pytest.importorskip("numpy")
@@ -83,6 +82,7 @@ def _validate(path: Path) -> None:
 @pytest.mark.parametrize("writer", WRITERS)
 def test_write_image_multiscale(tmp_path: Path, writer: ZarrWriter) -> None:
     dest = write_image(tmp_path / "img.zarr", _image(3), _pyramid(3), writer=writer)
+    assert isinstance(dest, Path)
     _validate(dest)
 
     ms = _ome(dest)["multiscales"][0]
@@ -104,6 +104,7 @@ def test_dimension_names(tmp_path: Path, writer: ZarrWriter) -> None:
     # (no longer required in v0.6, but written, as in v0.5, from the intrinsic axes)
     image = _image(coordinate_system="physical")
     dest = write_image(tmp_path / "img.zarr", image, _pyramid(1), writer=writer)
+    assert isinstance(dest, Path)
     _validate(dest)
     array_json = json.loads((dest / "0" / "zarr.json").read_text())
     assert array_json["dimension_names"] == ["c", "y", "x"]
@@ -121,6 +122,7 @@ def test_write_image_5d(tmp_path: Path, writer: ZarrWriter) -> None:
     image = v06.Image(multiscales=[v06.Multiscale.from_dims(dims, n_levels=2)])
     data = [np.zeros((2, 2, 4, 32, 32), "uint8"), np.zeros((2, 2, 4, 16, 16), "uint8")]
     dest = write_image(tmp_path / "img.zarr", image, data, writer=writer)
+    assert isinstance(dest, Path)
     _validate(dest)
     array_json = json.loads((dest / "1" / "zarr.json").read_text())
     assert array_json["dimension_names"] == ["t", "c", "z", "y", "x"]
@@ -149,6 +151,7 @@ def test_extra_coordinate_systems(tmp_path: Path, writer: ZarrWriter) -> None:
     ]
     image = v06.Image(multiscales=[v06.Multiscale.model_validate(ms)])
     dest = write_image(tmp_path / "img.zarr", image, _pyramid(1), writer=writer)
+    assert isinstance(dest, Path)
     _validate(dest)
     written = _ome(dest)["multiscales"][0]
     assert written["coordinateTransformations"][0]["output"] == {"name": "stage"}
@@ -158,6 +161,7 @@ def test_extra_coordinate_systems(tmp_path: Path, writer: ZarrWriter) -> None:
 def test_prepare_image(tmp_path: Path, writer: ZarrWriter) -> None:
     specs = [(a.shape, a.dtype) for a in _pyramid(2)]
     dest, arrays = prepare_image(tmp_path / "img.zarr", _image(2), specs, writer=writer)
+    assert isinstance(dest, Path)
     assert set(arrays) == {"0", "1"}
     _validate(dest)
 
@@ -176,6 +180,7 @@ def test_write_image_with_labels(tmp_path: Path, writer: ZarrWriter) -> None:
     image = v06.Image(multiscales=[v06.Multiscale.from_dims(CYX[1:], n_levels=2)])
     data = [np.zeros((64, 64), "uint16"), np.zeros((32, 32), "uint16")]
     dest = write_image(tmp_path / "img.zarr", image, data, labels=labels, writer=writer)
+    assert isinstance(dest, Path)
     _validate(dest)
     assert _ome(dest / "labels") == {"version": "0.6", "labels": ["cells"]}
     assert "image-label" in _ome(dest / "labels" / "cells")
@@ -196,6 +201,7 @@ def test_image_to_label_transform(tmp_path: Path, writer: ZarrWriter) -> None:
     labels = {"cells": (_label_image(), np.zeros((64, 64), "uint8"))}
     data = np.zeros((64, 64), "uint16")
     dest = write_image(tmp_path / "img.zarr", image, data, labels=labels, writer=writer)
+    assert isinstance(dest, Path)
     _validate(dest)
 
 
@@ -203,6 +209,7 @@ def test_image_to_label_transform(tmp_path: Path, writer: ZarrWriter) -> None:
 def test_labels_builder(tmp_path: Path, writer: ZarrWriter) -> None:
     image = v06.Image(multiscales=[v06.Multiscale.from_dims(CYX[1:])])
     dest = write_image(tmp_path / "img.zarr", image, np.zeros((64, 64), "uint16"))
+    assert isinstance(dest, Path)
     builder = LabelsBuilder(dest / "labels", writer=writer)
     builder.write_label("cells", _label_image(), np.zeros((64, 64), "uint8"))
     # (a second builder picks up the existing labels group)
@@ -228,6 +235,7 @@ def test_write_plate(tmp_path: Path, writer: ZarrWriter) -> None:
     dest = write_plate(
         tmp_path / "plate.zarr", images, plate={"name": "p"}, writer=writer
     )
+    assert isinstance(dest, Path)
     _validate(dest)
     plate = _ome(dest)["plate"]
     assert plate["name"] == "p"
@@ -255,6 +263,7 @@ def test_plate_builder(tmp_path: Path, writer: ZarrWriter) -> None:
         row="B", col="1", images={"0": (_image(), ((2, 64, 64), "uint16"))}
     )
     dest, arrays = builder.prepare()
+    assert isinstance(dest, Path)
     assert set(arrays) == {"A/1/0/0", "B/1/0/0"}
     _validate(dest)
 
@@ -276,8 +285,10 @@ def test_plate_builder_write_well(tmp_path: Path, writer: ZarrWriter) -> None:
     builder = PlateBuilder(tmp_path / "plate.zarr", writer=writer)
     builder.write_well(row="A", col="2", images={"0": (_image(), _pyramid(1))})
     builder.write_well(row="C", col="1", images={"0": (_image(), _pyramid(1))})
-    _validate(builder.root_path)
-    plate = _ome(builder.root_path)["plate"]
+    dest = builder.root_path
+    assert isinstance(dest, Path)
+    _validate(dest)
+    plate = _ome(dest)["plate"]
     assert [r["name"] for r in plate["rows"]] == ["A", "B", "C"]
     assert [w["path"] for w in plate["wells"]] == ["A/2", "C/1"]
 
@@ -291,6 +302,7 @@ def test_write_bioformats2raw(tmp_path: Path, writer: ZarrWriter) -> None:
     dest = write_bioformats2raw(
         tmp_path / "b.zarr", images, ome_xml="<OME/>", writer=writer
     )
+    assert isinstance(dest, Path)
     _validate(dest)
     assert _ome(dest) == {"version": "0.6", "bioformats2raw.layout": 3}
     assert _ome(dest / "OME") == {"version": "0.6", "series": ["0", "1"]}
@@ -301,6 +313,7 @@ def test_bf2raw_builder_prepare(tmp_path: Path, writer: ZarrWriter) -> None:
     builder = Bf2RawBuilder(tmp_path / "b.zarr", writer=writer)
     builder.add_series("0", _image(), ((2, 64, 64), "uint16"))
     dest, arrays = builder.prepare()
+    assert isinstance(dest, Path)
     assert set(arrays) == {"0/0"}
     _validate(dest)
 
@@ -326,7 +339,7 @@ def test_write_doctests_parametrized(
         optionflags=doctest.ELLIPSIS | doctest.REPORTING_FLAGS
     )
     # put all paths inside the test tmp_path
-    monkeypatch.setattr(_write, "Path", lambda p: tmp_path / p)
+    monkeypatch.chdir(tmp_path)
     runner.run(case)
     if runner.failures > 0:
         captured = capsys.readouterr().out.split("******************")[-1]

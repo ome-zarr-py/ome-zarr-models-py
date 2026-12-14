@@ -36,7 +36,6 @@ Notes specific to v0.6:
 from __future__ import annotations
 
 import posixpath
-from pathlib import Path
 from typing import TYPE_CHECKING, Any, overload
 
 from yaozarrs.v06 import Bf2Raw, Image, LabelImage, LabelsGroup, Plate, Scene
@@ -65,7 +64,11 @@ from yaozarrs.write._common._builders import (
     _write_image,
     _write_plate,
 )
-from yaozarrs.write._common._groups import _create_zarr3_group, _ensure_parent_groups
+from yaozarrs.write._common._groups import (
+    _create_zarr3_group,
+    _ensure_parent_groups,
+    _public_path,
+)
 from yaozarrs.write._common._models import _check_model
 
 __all__ = [
@@ -84,6 +87,7 @@ __all__ = [
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping, Sequence
     from os import PathLike
+    from pathlib import Path
     from typing import Literal, Self, TypeAlias
 
     import tensorstore
@@ -129,8 +133,9 @@ def write_image(
     chunks: tuple[int, ...] | Literal["auto"] | None = "auto",
     shards: tuple[int, ...] | None = None,
     compression: CompressionName = "blosc-zstd",
+    storage_options: dict[str, Any] | None = None,
     progress: bool = False,
-) -> Path:
+) -> Path | str:
     """Write an OME-Zarr v0.6 Image group with data.
 
     This is the high-level function for writing a complete OME-Zarr image.
@@ -168,7 +173,8 @@ def write_image(
         `attributes: {"ome": {...}, "custom": {...}}`.
     writer : "zarr" | "tensorstore" | "auto" | CreateArrayFunc, optional
         Backend to use for writing arrays. "auto" prefers tensorstore if
-        available, otherwise falls back to zarr-python. Pass a custom function
+        available, otherwise falls back to zarr-python (and always uses
+        zarr-python for a remote `dest`). Pass a custom function
         matching the `CreateArrayFunc` protocol for custom backends.
     overwrite : bool, optional
         If True, overwrite existing Zarr group at `dest`. Default is False.
@@ -185,12 +191,17 @@ def write_image(
         shuffle filter. "zstd" uses raw zstd without blosc container.
     progress : bool, optional
         Show progress bar when writing dask arrays. Default is False.
+    storage_options : dict[str, Any] | None, optional
+        fsspec options for a URI `dest`, e.g. `{"profile": "dev"}` for S3 (as in
+        `yaozarrs.open_group`).  Used for the metadata and by the "zarr" writer; the
+        "tensorstore" writer does not support them, and a custom writer gets only the
+        URI.  Default is None.
 
 
     Returns
     -------
-    Path
-        Path to the created Zarr group.
+    Path | str
+        Path to the created Zarr group (a URI string for a remote `dest`).
 
     Raises
     ------
@@ -251,7 +262,7 @@ def write_image(
     >>> assert (result / "labels" / "cells" / "0" / "zarr.json").exists()
     """
     return _write_image(
-        Path(dest),
+        dest,
         image,
         datasets,
         image_type=Image,
@@ -263,6 +274,7 @@ def write_image(
         chunks=chunks,
         shards=shards,
         compression=compression,
+        storage_options=storage_options,
         progress=progress,
     )
 
@@ -278,8 +290,9 @@ def write_plate(
     chunks: tuple[int, ...] | Literal["auto"] | None = "auto",
     shards: tuple[int, ...] | None = None,
     compression: CompressionName = "blosc-zstd",
+    storage_options: dict[str, Any] | None = None,
     progress: bool = False,
-) -> Path:
+) -> Path | str:
     """Write an OME-Zarr v0.6 Plate group with data.
 
     This is the high-level function for writing a complete OME-Zarr plate.
@@ -338,11 +351,16 @@ def write_plate(
         Compression codec. Default is "blosc-zstd".
     progress : bool, optional
         Show progress bar when writing dask arrays. Default is False.
+    storage_options : dict[str, Any] | None, optional
+        fsspec options for a URI `dest`, e.g. `{"profile": "dev"}` for S3 (as in
+        `yaozarrs.open_group`).  Used for the metadata and by the "zarr" writer; the
+        "tensorstore" writer does not support them, and a custom writer gets only the
+        URI.  Default is None.
 
     Returns
     -------
-    Path
-        Path to the created Plate Zarr group.
+    Path | str
+        Path to the created Plate Zarr group (a URI string for a remote `dest`).
 
     Raises
     ------
@@ -406,6 +424,7 @@ def write_plate(
         chunks=chunks,
         shards=shards,
         compression=compression,
+        storage_options=storage_options,
         progress=progress,
     )
 
@@ -422,8 +441,9 @@ def write_bioformats2raw(
     chunks: tuple[int, ...] | Literal["auto"] | None = "auto",
     shards: tuple[int, ...] | None = None,
     compression: CompressionName = "blosc-zstd",
+    storage_options: dict[str, Any] | None = None,
     progress: bool = False,
-) -> Path:
+) -> Path | str:
     """Write a bioformats2raw-layout OME-Zarr with multiple series.
 
     The bioformats2raw layout is a convention for storing multiple images
@@ -486,11 +506,16 @@ def write_bioformats2raw(
         Compression codec. Default is "blosc-zstd".
     progress : bool, optional
         Show progress bar when writing dask arrays. Default is False.
+    storage_options : dict[str, Any] | None, optional
+        fsspec options for a URI `dest`, e.g. `{"profile": "dev"}` for S3 (as in
+        `yaozarrs.open_group`).  Used for the metadata and by the "zarr" writer; the
+        "tensorstore" writer does not support them, and a custom writer gets only the
+        URI.  Default is None.
 
     Returns
     -------
-    Path
-        Path to the root Zarr group.
+    Path | str
+        Path to the root Zarr group (a URI string for a remote `dest`).
 
     Raises
     ------
@@ -544,6 +569,7 @@ def write_bioformats2raw(
         chunks=chunks,
         shards=shards,
         compression=compression,
+        storage_options=storage_options,
         progress=progress,
     )
 
@@ -560,8 +586,9 @@ def write_scene(
     chunks: tuple[int, ...] | Literal["auto"] | None = "auto",
     shards: tuple[int, ...] | None = None,
     compression: CompressionName = "blosc-zstd",
+    storage_options: dict[str, Any] | None = None,
     progress: bool = False,
-) -> Path:
+) -> Path | str:
     """Write an OME-Zarr v0.6 scene: images that share a spatial relationship.
 
     The scene group holds the [`Scene`][yaozarrs.v06.Scene] metadata (transformations
@@ -632,11 +659,16 @@ def write_scene(
         Compression codec. Default is "blosc-zstd".
     progress : bool, optional
         Show progress bar when writing dask arrays. Default is False.
+    storage_options : dict[str, Any] | None, optional
+        fsspec options for a URI `dest`, e.g. `{"profile": "dev"}` for S3 (as in
+        `yaozarrs.open_group`).  Used for the metadata and by the "zarr" writer; the
+        "tensorstore" writer does not support them, and a custom writer gets only the
+        URI.  Default is None.
 
     Returns
     -------
-    Path
-        Path to the scene Zarr group.
+    Path | str
+        Path to the scene Zarr group (a URI string for a remote `dest`).
 
     Raises
     ------
@@ -706,6 +738,7 @@ def write_scene(
         shards=shards,
         overwrite=overwrite,
         compression=compression,
+        storage_options=storage_options,
     )
     labels = labels or {}
     if unknown := sorted(set(labels) - set(images)):
@@ -749,7 +782,8 @@ def prepare_image(
     shards: tuple[int, ...] | None = ...,
     overwrite: bool = ...,
     compression: CompressionName = ...,
-) -> tuple[Path, dict[str, zarr.Array]]: ...
+    storage_options: dict[str, Any] | None = ...,
+) -> tuple[Path | str, dict[str, zarr.Array]]: ...
 @overload
 def prepare_image(
     dest: str | PathLike,
@@ -762,7 +796,8 @@ def prepare_image(
     shards: tuple[int, ...] | None = ...,
     overwrite: bool = ...,
     compression: CompressionName = ...,
-) -> tuple[Path, dict[str, tensorstore.TensorStore]]: ...
+    storage_options: dict[str, Any] | None = ...,
+) -> tuple[Path | str, dict[str, tensorstore.TensorStore]]: ...
 @overload
 def prepare_image(
     dest: str | PathLike,
@@ -775,7 +810,8 @@ def prepare_image(
     shards: tuple[int, ...] | None = ...,
     overwrite: bool = ...,
     compression: CompressionName = ...,
-) -> tuple[Path, dict[str, AnyZarrArray]]: ...
+    storage_options: dict[str, Any] | None = ...,
+) -> tuple[Path | str, dict[str, AnyZarrArray]]: ...
 
 
 def prepare_image(
@@ -789,7 +825,8 @@ def prepare_image(
     writer: ZarrWriter = "auto",
     overwrite: bool = False,
     compression: CompressionName = "blosc-zstd",
-) -> tuple[Path, dict[str, Any]]:
+    storage_options: dict[str, Any] | None = None,
+) -> tuple[Path | str, dict[str, Any]]:
     """Create OME-Zarr v0.6 Image structure and return array handles for writing.
 
     This is a lower-level function that creates the Zarr group hierarchy and
@@ -833,10 +870,15 @@ def prepare_image(
         If True, overwrite existing Zarr group. Default is False.
     compression : "blosc-zstd" | "blosc-lz4" | "zstd" | "none", optional
         Compression codec. Default is "blosc-zstd".
+    storage_options : dict[str, Any] | None, optional
+        fsspec options for a URI `dest`, e.g. `{"profile": "dev"}` for S3 (as in
+        `yaozarrs.open_group`).  Used for the metadata and by the "zarr" writer; the
+        "tensorstore" writer does not support them, and a custom writer gets only the
+        URI.  Default is None.
 
     Returns
     -------
-    tuple[Path, dict[str, AnyZarrArray]]
+    tuple[Path | str, dict[str, AnyZarrArray]]
         A tuple of (path, arrays) where `arrays` maps dataset paths (e.g., "0")
         to array objects. The array type depends on the writer:
 
@@ -880,7 +922,7 @@ def prepare_image(
     >>> assert path.exists()
     """
     return _prepare_image(
-        Path(dest),
+        dest,
         image,
         datasets,
         image_type=Image,
@@ -890,6 +932,7 @@ def prepare_image(
         writer=writer,
         overwrite=overwrite,
         compression=compression,
+        storage_options=storage_options,
     )
 
 
@@ -955,6 +998,11 @@ class Bf2RawBuilder(Bf2RawBuilderBase[Image]):
         an exception will be raised instead.
     compression : "blosc-zstd" | "blosc-lz4" | "zstd" | "none", optional
         Compression codec. Default is "blosc-zstd".
+    storage_options : dict[str, Any] | None, optional
+        fsspec options for a URI `dest`, e.g. `{"profile": "dev"}` for S3 (as in
+        `yaozarrs.open_group`).  Used for the metadata and by the "zarr" writer; the
+        "tensorstore" writer does not support them, and a custom writer gets only the
+        URI.  Default is None.
 
     Examples
     --------
@@ -1014,9 +1062,10 @@ class Bf2RawBuilder(Bf2RawBuilderBase[Image]):
         shards: ShapeLike | None = None,
         overwrite: bool = False,
         compression: CompressionName = "blosc-zstd",
+        storage_options: dict[str, Any] | None = None,
     ) -> None:
         super().__init__(
-            Path(dest),
+            dest,
             ome_xml=ome_xml,
             extra_attributes=extra_attributes,
             writer=writer,
@@ -1024,6 +1073,7 @@ class Bf2RawBuilder(Bf2RawBuilderBase[Image]):
             shards=shards,
             overwrite=overwrite,
             compression=compression,
+            storage_options=storage_options,
         )
 
 
@@ -1076,6 +1126,11 @@ class PlateBuilder(PlateBuilderBase[Image]):
         an exception will be raised instead.
     compression : "blosc-zstd" | "blosc-lz4" | "zstd" | "none", optional
         Compression codec. Default is "blosc-zstd".
+    storage_options : dict[str, Any] | None, optional
+        fsspec options for a URI `dest`, e.g. `{"profile": "dev"}` for S3 (as in
+        `yaozarrs.open_group`).  Used for the metadata and by the "zarr" writer; the
+        "tensorstore" writer does not support them, and a custom writer gets only the
+        URI.  Default is None.
 
     Examples
     --------
@@ -1144,9 +1199,10 @@ class PlateBuilder(PlateBuilderBase[Image]):
         shards: ShapeLike | None = None,
         overwrite: bool = False,
         compression: CompressionName = "blosc-zstd",
+        storage_options: dict[str, Any] | None = None,
     ) -> None:
         super().__init__(
-            Path(dest),
+            dest,
             plate=plate,
             extra_attributes=extra_attributes,
             writer=writer,
@@ -1154,6 +1210,7 @@ class PlateBuilder(PlateBuilderBase[Image]):
             shards=shards,
             overwrite=overwrite,
             compression=compression,
+            storage_options=storage_options,
         )
 
 
@@ -1196,6 +1253,11 @@ class LabelsBuilder(LabelsBuilderBase[LabelImage]):
         an exception will be raised instead.
     compression : "blosc-zstd" | "blosc-lz4" | "zstd" | "none", optional
         Compression codec. Default is "blosc-zstd".
+    storage_options : dict[str, Any] | None, optional
+        fsspec options for a URI `dest`, e.g. `{"profile": "dev"}` for S3 (as in
+        `yaozarrs.open_group`).  Used for the metadata and by the "zarr" writer; the
+        "tensorstore" writer does not support them, and a custom writer gets only the
+        URI.  Default is None.
 
     Examples
     --------
@@ -1246,14 +1308,16 @@ class LabelsBuilder(LabelsBuilderBase[LabelImage]):
         shards: ShapeLike | None = None,
         overwrite: bool = False,
         compression: CompressionName = "blosc-zstd",
+        storage_options: dict[str, Any] | None = None,
     ) -> None:
         super().__init__(
-            Path(dest),
+            dest,
             writer=writer,
             chunks=chunks,
             shards=shards,
             overwrite=overwrite,
             compression=compression,
+            storage_options=storage_options,
         )
 
 
@@ -1305,6 +1369,11 @@ class SceneBuilder(_BuilderBase):
         an exception will be raised instead.
     compression : "blosc-zstd" | "blosc-lz4" | "zstd" | "none", optional
         Compression codec. Default is "blosc-zstd".
+    storage_options : dict[str, Any] | None, optional
+        fsspec options for a URI `dest`, e.g. `{"profile": "dev"}` for S3 (as in
+        `yaozarrs.open_group`).  Used for the metadata and by the "zarr" writer; the
+        "tensorstore" writer does not support them, and a custom writer gets only the
+        URI.  Default is None.
 
     Examples
     --------
@@ -1362,15 +1431,17 @@ class SceneBuilder(_BuilderBase):
         shards: ShapeLike | None = None,
         overwrite: bool = False,
         compression: CompressionName = "blosc-zstd",
+        storage_options: dict[str, Any] | None = None,
     ) -> None:
         _check_model(scene, Scene, "scene: ")
         super().__init__(
-            Path(dest),
+            dest,
             writer=writer,
             chunks=chunks,
             shards=shards,
             overwrite=overwrite,
             compression=compression,
+            storage_options=storage_options,
         )
         self._scene = scene
         self._extra_attributes = extra_attributes
@@ -1382,9 +1453,9 @@ class SceneBuilder(_BuilderBase):
         self._written_labels: dict[str, LabelImage] = {}
 
     @property
-    def root_path(self) -> Path:
+    def root_path(self) -> Path | str:
         """Path to the scene group."""
-        return self._dest
+        return _public_path(self._dest)
 
     def write_image(
         self,
@@ -1520,7 +1591,7 @@ class SceneBuilder(_BuilderBase):
         self._images[path] = (image, specs, options, labels or {})
         return self
 
-    def prepare(self) -> tuple[Path, dict[str, Any]]:
+    def prepare(self) -> tuple[Path | str, dict[str, Any]]:
         """Create the Zarr hierarchy and return array handles.
 
         Checks the scene against all its images (those added with `add_image()` and
@@ -1529,7 +1600,7 @@ class SceneBuilder(_BuilderBase):
 
         Returns
         -------
-        tuple[Path, dict[str, Any]]
+        tuple[Path | str, dict[str, Any]]
             A tuple of (root_path, arrays) where `arrays` maps composite keys
             like `"tile_0/0"` (image path / dataset path) to array objects, and
             `"tile_0/labels/cells/0"` for label images. The array type depends on
@@ -1563,16 +1634,17 @@ class SceneBuilder(_BuilderBase):
             all_arrays.update(self._prepare(image, specs, path, **options))
             if labels:
                 builder = LabelsBuilder(
-                    self._dest / path / "labels",
+                    _public_path(self._dest / path / "labels"),
                     writer=self._writer,
                     overwrite=self._overwrite,
+                    storage_options=self._storage_options,
                     **options,
                 )
                 for name, (label_image, label_specs) in labels.items():
                     builder.add_label(name, label_image, label_specs)
                 for key, arr in builder.prepare()[1].items():
                     all_arrays[f"{path}/labels/{key}"] = arr
-        return self._dest, all_arrays
+        return _public_path(self._dest), all_arrays
 
     def __repr__(self) -> str:
         total_images = len(self._images) + len(self._written_images)
