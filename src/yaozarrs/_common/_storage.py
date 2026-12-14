@@ -148,6 +148,26 @@ class StorageValidator:
         except ValueError as e:
             return e
 
+    def _series_model(
+        self, zarr_group: ZarrGroup, ome_loc: Loc, result: ValidationResult
+    ) -> Any:
+        """Return the `series` model of a bioformats2raw group's `OME` child, if any.
+
+        If it's invalid, adds the error to `result` and returns `None`.
+        """
+        try:
+            return _series_model(zarr_group, version=self.VERSION, strict=self.strict)
+        except ValueError as e:
+            # If the OME group has a series attribute, "series" MUST be an array of
+            # string objects, each of which is a path to an image group.
+            result.add_error(
+                StorageErrorType.series_metadata_invalid,
+                (*ome_loc, "series"),
+                "The 'series' metadata of the OME group is invalid",
+                ctx={"error": e},
+            )
+            return None
+
     def _prefetch(self, zarr_group: ZarrGroup, paths: list[str]) -> None:
         """Fetch the metadata of the nodes at `paths`, and of everything below them.
 
@@ -599,10 +619,7 @@ class StorageValidator:
     ) -> ValidationResult:
         """Check the `series` list of a bioformats2raw plate, if it has one."""
         result = ValidationResult()
-        try:
-            series = _series_model(zarr_group, version=self.VERSION, strict=self.strict)
-        except ValueError:
-            series = None  # (as in `visit_bioformats2raw`)
+        series = self._series_model(zarr_group, loc_prefix, result)
         if series is None:
             return result
 
@@ -725,12 +742,12 @@ class StorageValidator:
         """
         result = ValidationResult()
 
-        try:
-            series = _series_model(zarr_group, version=self.VERSION, strict=self.strict)
-        except ValueError:
-            series = None  # (fall back to the numbered directories)
+        ome_loc = (*loc_prefix, "OME")
+        series = self._series_model(zarr_group, ome_loc, result)
         if series is not None:
-            return self.visit_series(zarr_group, series, (*loc_prefix, "OME"))
+            return self.visit_series(zarr_group, series, ome_loc)
+        if result.errors:
+            return result
 
         # Without series metadata, find consecutively numbered directories (0, 1, ...)
         numbered_paths = _numbered_children(zarr_group)

@@ -650,16 +650,22 @@ def test_bf2raw_series_errors_propagate(
         validate_zarr_store(path)
 
 
-@pytest.mark.parametrize(
-    "key, value",
-    [(("attributes",), {}), (("attributes", "ome", "series"), "not-a-list")],
-)
-def test_bf2raw_invalid_ome_group_uses_numbered_paths(
-    key: tuple[str, ...], value: Any, write_demo_ome: Callable
+def test_bf2raw_ome_group_without_series_uses_numbered_paths(
+    write_demo_ome: Callable,
 ) -> None:
     path = write_demo_ome("bioformats2raw", write_ome_group=True)
-    update_meta("OME", key, value)(path)
+    update_meta("OME", ("attributes",), {})(path)
     validate_zarr_store(path)
+
+
+def test_bf2raw_invalid_series(write_demo_ome: Callable) -> None:
+    """A `series` that isn't a list of strings is invalid to read and to validate."""
+    path = write_demo_ome("bioformats2raw", write_ome_group=True)
+    update_meta("OME", ("attributes", "ome", "series"), "0")(path)
+    with pytest.raises(ValueError):
+        bioformats2raw_series(path)
+    with pytest.raises(StorageValidationError, match="series_metadata_invalid"):
+        validate_zarr_store(path)
 
 
 def _bf2raw_plate(write_demo_ome: Callable) -> tuple[Path, list[str]]:
@@ -690,10 +696,12 @@ def test_bf2raw_plate_series_mismatch_warns(write_demo_ome: Callable) -> None:
         validate_zarr_store(path)
 
 
-def test_bf2raw_plate_invalid_series_ignored(write_demo_ome: Callable) -> None:
-    path, _ = _bf2raw_plate(write_demo_ome)
+def test_bf2raw_plate_invalid_series(write_demo_ome: Callable) -> None:
+    path, images = _bf2raw_plate(write_demo_ome)
     _write_series(path, "not-a-list")
-    validate_zarr_store(path)  # (no series_plate_mismatch warning)
+    assert bioformats2raw_series(path) == images  # (the plate has the images)
+    with pytest.raises(StorageValidationError, match="series_metadata_invalid"):
+        validate_zarr_store(path)
 
 
 def test_bf2raw_plate_series_bad_path(write_demo_ome: Callable) -> None:

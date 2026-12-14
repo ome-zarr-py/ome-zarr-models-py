@@ -294,6 +294,7 @@ class StorageErrorType(Enum):
     labels_metadata_invalid = auto()
     labels_not_group = auto()
     series_invalid_image = auto()
+    series_metadata_invalid = auto()
     series_path_not_found = auto()
     series_path_not_group = auto()
     series_plate_mismatch = auto()
