@@ -285,6 +285,26 @@ def test_validate_mapaxis() -> None:
         MapAxis(mapAxis=(0, 3, 1))
 
 
+def test_by_dimension_rotation_inverse() -> None:
+    transform = ByDimension(
+        transformations=(
+            ByDimensionTransform(
+                transformation=Rotation(rotation=((0, -1), (1, 0))),
+                inputAxes=(0, 1),
+                outputAxes=(0, 1),
+            ),
+        )
+    )
+    rotated = transform.transform_point((2, 3, 4))
+    assert rotated == (-3, 2, 4)
+    assert transform.get_inverse().transform_point(rotated) == (2, 3, 4)
+
+
+def test_rectangular_rotation_has_no_inverse() -> None:
+    rotation = Rotation(rotation=((1, 0, 0), (0, 1, 0)))
+    assert not rotation.has_inverse
+
+
 def test_none_rotation() -> None:
     with pytest.raises(
         ValidationError, match="Provided matrix is not a pure rotation matrix"
