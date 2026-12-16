@@ -495,7 +495,10 @@ class Rotation(Transform):
 
     @property
     def has_inverse(self) -> bool:
-        return False
+        # Validation checks orthonormal rows, but the matrix must also be square.
+        if not self.rotation:
+            return False
+        return len(self.rotation[0]) == self.ndim
 
     def get_inverse(self) -> Rotation:
         new_matrix = np.linalg.inv(np.array(self.rotation_matrix))
