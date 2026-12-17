@@ -1,110 +1,148 @@
+"""Tests for the command-line interface."""
+
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, cast
+import json
+import shutil
+from typing import TYPE_CHECKING
 
 import pytest
-import zarr
-from zarr.storage import LocalStore
+
+try:
+    import zarr  # noqa: F401
+except ImportError:
+    pytest.skip("zarr not installed", allow_module_level=True)
 
 from ome_zarr_models._cli import main
 
-from .conftest import Version, json_to_zarr_group
-
 if TYPE_CHECKING:
-    from collections.abc import Mapping, Sequence
+    from collections.abc import Callable
     from pathlib import Path
-    from typing import Any
 
 
-def populate_fake_data(
-    zarr_group: zarr.Group,
-    default_dtype: str = "uint8",
+def test_cli_no_args() -> None:
+    """Test CLI with no arguments shows help."""
+    result = main([])
+    assert result == 0
+
+
+def test_cli_validate_valid_store(write_demo_ome: Callable) -> None:
+    """Test CLI validate command with valid zarr store."""
+    path = write_demo_ome("image", version="0.5")
+    result = main(["validate", str(path)])
+    assert result == 0
+
+
+def test_cli_validate_invalid_store(write_demo_ome: Callable) -> None:
+    """Test CLI validate command with invalid zarr store."""
+    path = write_demo_ome("image", version="0.5")
+    # Remove a required dataset to make it invalid
+    shutil.rmtree(path / "s0")
+
+    result = main(["validate", str(path)])
+    assert result == 1
+
+
+def test_cli_validate_strict(write_demo_ome: Callable) -> None:
+    path = write_demo_ome("image", version="0.5")
+    meta = json.loads((path / "zarr.json").read_text())
+    dataset = meta["attributes"]["ome"]["multiscales"][0]["datasets"][0]
+    dataset["coordinateTransformations"][0]["scale"][0] = "1"
+    (path / "zarr.json").write_text(json.dumps(meta))
+
+    assert main(["validate", str(path)]) == 0
+    assert main(["validate", str(path), "--strict"]) == 1
+
+
+def test_cli_validate_nonexistent_store(tmp_path: Path) -> None:
+    """Test CLI validate command with nonexistent zarr store."""
+    nonexistent = tmp_path / "nonexistent"
+    result = main(["validate", str(nonexistent)])
+    assert result == 2
+
+
+def test_cli_validate_labels(write_demo_ome: Callable) -> None:
+    """Test CLI validate command with labels zarr store."""
+    path = write_demo_ome("labels", version="0.5")
+    result = main(["validate", str(path)])
+    assert result == 0
+
+
+def test_cli_validate_plate(write_demo_ome: Callable) -> None:
+    """Test CLI validate command with plate zarr store."""
+    path = write_demo_ome("plate", version="0.5")
+    result = main(["validate", str(path)])
+    assert result == 0
+
+
+def test_cli_validate_bioformats2raw(write_demo_ome: Callable) -> None:
+    """Test CLI validate command with bioformats2raw zarr store."""
+    path = write_demo_ome("bioformats2raw", version="0.5")
+    result = main(["validate", str(path)])
+    assert result == 0
+
+
+def test_cli_validate_image_with_labels(write_demo_ome: Callable) -> None:
+    """Test CLI validate command with image-with-labels zarr store."""
+    path = write_demo_ome("image-with-labels", version="0.5")
+    result = main(["validate", str(path)])
+    assert result == 0
+
+
+def test_cli_tree_valid_store(
+    write_demo_ome: Callable, capsys: pytest.CaptureFixture
 ) -> None:
-    # Get the ome metadata from the group attributes
-    # version 0.4 uses the root attributes, version 0.5 uses the "ome" attribute
-    ome_attrs = cast("Mapping[str, Any]", zarr_group.attrs.get("ome", zarr_group.attrs))
-    multiscales = ome_attrs.get("multiscales")
-    if isinstance(multiscales, list):
-        create_multiscales_data(zarr_group, multiscales, default_dtype)
-        return
+    """Test CLI tree command with valid zarr store."""
+    path = write_demo_ome("image", version="0.5")
+    result = main(["tree", str(path)])
+    assert result == 0
 
-    # TODO?  could support fake data for other node types
+    captured = capsys.readouterr()
+    assert path.name in captured.out
+    # Should contain tree icons (📦=array, 🖼️=image, 🏷️=label, 🅾️=OME group)
+    assert any(icon in captured.out for icon in ("📦", "🖼️", "🏷️", "🅾️"))
 
 
-def create_multiscales_data(
-    zarr_group: zarr.Group,
-    multiscales: Sequence[Mapping[str, Any]],
-    default_dtype: str = "uint8",
+def test_cli_tree_with_depth(
+    write_demo_ome: Callable, capsys: pytest.CaptureFixture
 ) -> None:
-    # Use the first multiscale (most common case)
-    for multiscale in multiscales:
-        if not (axes := multiscale.get("axes")):
-            raise ValueError(
-                f"No axes found in multiscale metadata from {zarr_group.store_path}"
-            )
-        if not (datasets := multiscale.get("datasets")):
-            raise ValueError(
-                f"No datasets found in multiscale metadata from {zarr_group.store_path}"
-            )
+    """Test CLI tree command with depth limit."""
+    path = write_demo_ome("image", version="0.5")
+    result = main(["tree", str(path), "-d", "1"])
+    assert result == 0
 
-        dimension_names = [axis["name"] for axis in axes]
-        shape = (1,) * len(dimension_names)
-        kwargs = {}
-        if zarr_group.metadata.zarr_format >= 3:
-            kwargs.update({"dimension_names": dimension_names})
-
-        # Create arrays for each dataset path
-        for dataset in datasets:
-            if path := dataset.get("path"):
-                zarr_group.create_array(
-                    path,
-                    shape=shape,
-                    dtype=default_dtype,
-                    **kwargs,  # type: ignore[arg-type]
-                )
+    captured = capsys.readouterr()
+    assert path.name in captured.out
 
 
-@pytest.mark.parametrize(
-    "version,json_fname",
-    [
-        ("0.4", "multiscales_example.json"),
-        ("0.5", "image_example.json"),
-        ("0.5", "image_label_example.json"),
-        ("0.5", "plate_example_1.json"),
-    ],
-)
-@pytest.mark.parametrize("cmd", ["validate", "info"])
-def test_cli_validate(
-    version: Version,
-    json_fname: str,
-    cmd: str,
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-    capsys: pytest.CaptureFixture[str],
+def test_cli_tree_with_max_per_level(
+    write_demo_ome: Callable, capsys: pytest.CaptureFixture
 ) -> None:
-    """Test the CLI commands."""
+    """Test CLI tree command with max-per-level limit."""
+    path = write_demo_ome("image", version="0.5")
+    result = main(["tree", str(path), "-n", "1"])
+    assert result == 0
 
-    zarr_group = json_to_zarr_group(
-        version=version, json_fname=json_fname, store=LocalStore(root=tmp_path)
-    )
-    populate_fake_data(zarr_group)
-    monkeypatch.setattr("sys.argv", ["ome-zarr-models", cmd, str(tmp_path)])
-    main()
-    if cmd == "validate":
-        assert "Valid OME-Zarr" in capsys.readouterr().out
+    captured = capsys.readouterr()
+    assert path.name in captured.out
+    # With max_per_level=1 and multiple children, should show ellipsis
+    assert "⋯" in captured.out
 
 
-@pytest.mark.parametrize("cmd", ["validate", "info"])
-def test_cli_invalid(
-    tmp_path: Path,
-    cmd: str,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
+def test_cli_tree_nonexistent_store(tmp_path: Path) -> None:
+    """Test CLI tree command with nonexistent zarr store."""
+    nonexistent = tmp_path / "nonexistent"
+    result = main(["tree", str(nonexistent)])
+    assert result == 2
+
+
+def test_cli_tree_plate(
+    write_demo_ome: Callable, capsys: pytest.CaptureFixture
 ) -> None:
-    """Test the CLI with no command."""
-    zarr.create_group(tmp_path)
-    monkeypatch.setattr("sys.argv", ["ome-zarr-models", cmd, str(tmp_path)])
-    with pytest.raises(SystemExit) as excinfo:
-        main()
-    assert excinfo.value.code == 1
-    assert "Invalid OME-Zarr" in capsys.readouterr().out
+    """Test CLI tree command with plate zarr store."""
+    path = write_demo_ome("plate", version="0.5")
+    result = main(["tree", str(path), "-d", "2"])
+    assert result == 0
+
+    captured = capsys.readouterr()
+    assert path.name in captured.out
