@@ -7,8 +7,8 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from yaozarrs import v04, v05, v06
-from yaozarrs._errors import ValidationWarning
+from ome_zarr_models import v04, v05, v06
+from ome_zarr_models._errors import ValidationWarning
 
 if TYPE_CHECKING:
     from types import ModuleType

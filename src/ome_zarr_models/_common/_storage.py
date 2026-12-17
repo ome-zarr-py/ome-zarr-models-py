@@ -15,12 +15,12 @@ from urllib.parse import urljoin
 
 from pydantic import BaseModel, ValidationError
 
-from yaozarrs._errors import (
+from ome_zarr_models._errors import (
     StorageErrorType,
     ValidationResult,
     warn,
 )
-from yaozarrs._zarr import (
+from ome_zarr_models._zarr import (
     ZarrArray,
     ZarrGroup,
     _numbered_children,
@@ -32,7 +32,7 @@ from yaozarrs._zarr import (
 if TYPE_CHECKING:
     from collections.abc import Collection, Mapping, Sequence
 
-    from yaozarrs._errors import ErrorDetails
+    from ome_zarr_models._errors import ErrorDetails
 
 Loc: TypeAlias = tuple[int | str, ...]
 

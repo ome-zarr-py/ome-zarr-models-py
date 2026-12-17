@@ -29,7 +29,8 @@ def _require_fsspec(func: F) -> F:
         if fsspec is None:  # pragma: no cover
             msg = (
                 f"fsspec is required for {func.__name__!r}.\n"
-                "Install with: 'pip install yaozarrs[io]' or 'pip install fsspec'"
+                "Install with: 'pip install ome_zarr_models[io]' "
+                "or 'pip install fsspec'"
             )
             raise ImportError(msg)
         return func(*args, **kwargs)

@@ -13,8 +13,8 @@ from pydantic import (
     model_validator,
 )
 
-from yaozarrs._base import _BaseModel
-from yaozarrs._common._image import require_inline_or_path
+from ome_zarr_models._base import _BaseModel
+from ome_zarr_models._common._image import require_inline_or_path
 
 __all__ = [
     "CoordinateTransformation",

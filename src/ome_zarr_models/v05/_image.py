@@ -8,8 +8,8 @@ from pydantic import (
     model_validator,
 )
 
-from yaozarrs._base import _BaseModel, _OMEDocument
-from yaozarrs._common._axis import (
+from ome_zarr_models._base import _BaseModel, _OMEDocument
+from ome_zarr_models._common._axis import (
     AxesList,
     Axis,
     ChannelAxis,
@@ -17,19 +17,19 @@ from yaozarrs._common._axis import (
     SpaceAxis,
     TimeAxis,
 )
-from yaozarrs._common._image import (
+from ome_zarr_models._common._image import (
     check_resolution_order,
     check_transform_lengths,
 )
-from yaozarrs._common._node_names import SuggestDatasetPath
-from yaozarrs._common._omero import Omero
-from yaozarrs._common._transforms import (
+from ome_zarr_models._common._node_names import SuggestDatasetPath
+from ome_zarr_models._common._omero import Omero
+from ome_zarr_models._common._transforms import (
     CoordinateTransformsList,
     ScaleTransformation,
     TranslationTransformation,
 )
-from yaozarrs._dim_spec import DimSpec, _axes_datasets
-from yaozarrs._types import UniqueList
+from ome_zarr_models._dim_spec import DimSpec, _axes_datasets
+from ome_zarr_models._types import UniqueList
 
 __all__ = [  # noqa: RUF022  (don't resort, this is used for docs ordering)
     "Image",
@@ -233,7 +233,7 @@ class Multiscale(_BaseModel):
 
         Examples
         --------
-        >>> from yaozarrs import DimSpec, v05
+        >>> from ome_zarr_models import DimSpec, v05
         >>> dims = [
         ...     DimSpec(name="t", size=512, unit="second"),
         ...     DimSpec(
@@ -267,7 +267,8 @@ class Image(_OMEDocument):
         ```
 
     !!! note
-        For the optional `labels` group, see [LabelsGroup][yaozarrs.v05.LabelsGroup].
+        For the optional `labels` group, see
+        [LabelsGroup][ome_zarr_models.v05.LabelsGroup].
     """
 
     version: Literal["0.5"] = Field(

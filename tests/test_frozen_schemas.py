@@ -2,7 +2,7 @@
 
 v0.4 and v0.5 are released specs: their models should only change through
 deliberate bug fixes.  Since some building blocks are shared across versions
-(see `yaozarrs._common`), this test snapshots the JSON schema of every public
+(see `ome_zarr_models._common`), this test snapshots the JSON schema of every public
 model in each frozen version and fails if any field, type, alias, default, or
 constraint changes.  (Descriptions/titles are stripped, so docstring edits are ok.)
 
@@ -11,7 +11,7 @@ per-version test suites (tests/v04, tests/v05).
 
 If a change is intentional (e.g. a `fix(v05): ...` commit), regenerate with:
 
-    YAOZARRS_UPDATE_FROZEN=1 uv run pytest tests/test_frozen_schemas.py
+    OZMP_UPDATE_FROZEN=1 uv run pytest tests/test_frozen_schemas.py
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ from typing import TYPE_CHECKING, Any
 import pytest
 from pydantic import VERSION, TypeAdapter
 
-from yaozarrs import v04, v05
+from ome_zarr_models import v04, v05
 
 if TYPE_CHECKING:
     from types import ModuleType
@@ -70,7 +70,7 @@ def test_frozen_schemas(mod: ModuleType) -> None:
     path = FROZEN_DIR / f"{mod.__name__.rsplit('.', 1)[-1]}.json"
     current = _public_schemas(mod)
 
-    if os.getenv("YAOZARRS_UPDATE_FROZEN"):
+    if os.getenv("OZMP_UPDATE_FROZEN"):
         FROZEN_DIR.mkdir(exist_ok=True)
         data = {"pydantic": PYDANTIC_MINOR, **current}
         path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")

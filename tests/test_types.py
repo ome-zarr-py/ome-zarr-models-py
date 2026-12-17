@@ -5,8 +5,8 @@ from typing import Any
 import pytest
 from pydantic import BaseModel, ValidationError
 
-import yaozarrs._types
-from yaozarrs._types import UniqueList, _canonical_key
+import ome_zarr_models._types
+from ome_zarr_models._types import UniqueList, _canonical_key
 
 
 class Item(BaseModel):
@@ -63,7 +63,7 @@ def test_distinct_model_classes_are_not_duplicates() -> None:
 
 def test_same_named_models_in_different_modules_are_not_duplicates() -> None:
     """`v04.Column` and `v05.Column` share a class name but are distinct models."""
-    from yaozarrs import v04, v05
+    from ome_zarr_models import v04, v05
 
     a, b = v04.Column(name="1"), v05.Column(name="1")
     assert a != b  # BaseModel.__eq__ compares classes
@@ -133,14 +133,14 @@ def test_unique_list_is_not_quadratic(monkeypatch: pytest.MonkeyPatch) -> None:
     comparison O(n^2) times.
     """
     calls = 0
-    original = yaozarrs._types._canonical_key
+    original = ome_zarr_models._types._canonical_key
 
     def _counting_key(x: Any) -> Any:
         nonlocal calls
         calls += 1
         return original(x)
 
-    monkeypatch.setattr(yaozarrs._types, "_canonical_key", _counting_key)
+    monkeypatch.setattr(ome_zarr_models._types, "_canonical_key", _counting_key)
 
     n = 2000
     items = [Item(name=str(i)) for i in range(n)]

@@ -1,42 +1,33 @@
-# https://peps.python.org/pep-0517/
-[build-system]
-requires = ["hatchling", "hatch-vcs"]
-build-backend = "hatchling.build"
-
-# https://hatch.pypa.io/latest/config/metadata/
-[tool.hatch.version]
-source = "vcs"
-
-# https://peps.python.org/pep-0621/
 [project]
-name = "yaozarrs"
+name = "ome-zarr-models"
 dynamic = ["version"]
-description = "Yet another ome-zarr model."
+description = "A minimal Python package for reading OME-Zarr (meta)data "
 readme = "README.md"
 requires-python = ">=3.11"
-license = { text = "BSD-3-Clause" }
-authors = [{ name = "Talley Lambert", email = "talley.lambert@gmail.com" }]
-classifiers = [
-    "Development Status :: 3 - Alpha",
-    "License :: OSI Approved :: BSD License",
-    "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.11",
-    "Programming Language :: Python :: 3.12",
-    "Programming Language :: Python :: 3.13",
-    "Programming Language :: Python :: 3.14",
-    "Programming Language :: Python :: 3.15",
-    "Typing :: Typed",
-]
 dependencies = [
     "pydantic>=2.5.0",
     "pydantic-core>=2.35.0; python_version>='3.14'",
     "pydantic-core>=2.20.0; python_version>='3.13'",
     "typing-extensions>=4.6.0",
 ]
+maintainers = [{ name = "David Stansby" }]
+license = { file = "LICENSE" }
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "License :: OSI Approved :: MIT License",
+    "Natural Language :: English",
+    "Programming Language :: Python",
+]
+
+[project.urls]
+Documentation = "https://ome-zarr-models-py.readthedocs.io"
+Repository = "https://github.com/ome-zarr-models/ome-zarr-models-py"
+"Bug Tracker" = "https://github.com/ome-zarr-models/ome-zarr-models-py/issues"
+# Changelog = ""
 
 [project.optional-dependencies]
 io = ["fsspec[http,s3]>=2025.0"]
-storage = ["yaozarrs[io,write-zarr]"]
+storage = ["ome_zarr_models[io,write-zarr]"]
 write-zarr = ["zarr>=3.1.0"]
 write-tensorstore = [
     "tensorstore>=0.1.79; python_version>='3.14'",
@@ -45,21 +36,49 @@ write-tensorstore = [
 ]
 write-zarrs = ["zarrs>=0.1.5"]
 
-[dependency-groups]
-test = ["pytest>=8.0", "pytest-cov>=4.0.0"]
-test-full = [
-    { include-group = "test" },
-    "numpy>=2.3.2; python_version >= '3.14'",          # needed for creating test data to write
-    "numpy>=2.1.0; python_version >= '3.13'",          # needed for creating test data to write
-    "numpy>=2",                                        # needed for creating test data to write
-    "yaozarrs[storage,write-tensorstore,write-zarrs]",
-    "ome-zarr>=0.16,<0.17",
-]
+# This group has to be in optional-dependencies (not dependency-groups) for readthedocs
+# This is for the v1 docs
 docs = [
-    "griffe-fieldz>=0.4.0",
-    "mkdocstrings-python>=2.0.1",
-    "ruff>=0.14.8",
-    "zensical>=0.0.21",
+    "mkdocs==1.6.1",
+    "mkdocstrings-python==2.0.3",
+    "mkdocs-material==9.7.7",
+    "mkdocs-jupyter==0.26.3",
+    "matplotlib==3.10.9",
+    "rich==15.0.0",
+    "griffe-fieldz==0.5.0",
+    "fsspec[http]==2026.6.0",
+]
+
+[project.scripts]
+ome-zarr-models = "ome_zarr_models._cli:main"
+
+# https://hatch.pypa.io/latest/config/metadata/
+[tool.hatch.version]
+source = "vcs"
+
+# https://peps.python.org/pep-0517/
+[build-system]
+requires = ["hatchling", "hatch-vcs"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.sdist]
+exclude = [
+    ".gitmodules",
+    "codecov.yml",
+    "mkdocs.yml",
+    ".pre-commit-config.yaml",
+    ".readthedocs.yml",
+    ".cache/*",
+    ".github/*",
+    ".vscode/*",
+    "tests/*",
+    "scripts/*"
+]
+
+[dependency-groups]
+bench = [
+    "numpy>=2",
+    "pytest-codspeed>=5.0.4",
 ]
 dev = [
     { include-group = "test-full" },
@@ -76,21 +95,21 @@ dev = [
     # bump me when running `prek autoupdate`
     "ty==0.0.85",
 ]
-bench = [
-    "numpy>=2",
-    "pytest-codspeed>=5.0.4",
+docs = ["ome-zarr-models[docs]"]
+test = ["pytest>=8.0", "pytest-cov>=4.0.0"]
+test-full = [
+    { include-group = "test" },
+    "numpy>=2.3.2; python_version >= '3.14'",          # needed for creating test data to write
+    "numpy>=2.1.0; python_version >= '3.13'",          # needed for creating test data to write
+    "numpy>=2",                                        # needed for creating test data to write
+    "ome_zarr_models[storage,write-tensorstore,write-zarrs]",
+    "ome-zarr>=0.16,<0.17",
 ]
 
-[project.urls]
-homepage = "https://github.com/imaging-formats/yaozarrs"
-repository = "https://github.com/imaging-formats/yaozarrs"
+[tool.uv]
+default-groups = ["docs", "dev", "test"]
 
-[project.scripts]
-yaozarrs = "yaozarrs._cli:main"
-
-[tool.uv.sources]
-yaozarrs = { workspace = true }
-
+# Ruff configuration for linting and formatting
 # https://docs.astral.sh/ruff
 [tool.ruff]
 line-length = 88
@@ -121,7 +140,7 @@ ignore = [
 ]
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
-"warnings.warn".msg = "for validation warnings use `yaozarrs._errors.warn` (collected by `validate_zarr_store`); for other categories, add `# noqa: TID251`"
+"warnings.warn".msg = "for validation warnings use `ome_zarr_models._errors.warn` (collected by `validate_zarr_store`); for other categories, add `# noqa: TID251`"
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*.py" = ["D", "S"]
@@ -150,38 +169,13 @@ markers = [
 
 # https://mypy.readthedocs.io/en/stable/config_file.html
 [tool.mypy]
-files = ["src/yaozarrs"]
+files = ["src/ome_zarr_models"]
 strict = true
 disallow_any_generics = false
 disallow_subclassing_any = false
 show_error_codes = true
 pretty = true
 plugins = ["pydantic.mypy"]
-
-# https://coverage.readthedocs.io/
-[tool.coverage.report]
-show_missing = true
-exclude_lines = [
-    "pragma: no cover",
-    "if TYPE_CHECKING:",
-    "@overload",
-    "except ImportError",
-    "raise AssertionError",
-    "\\.\\.\\.",
-    "raise NotImplementedError()",
-    "pass",
-]
-
-[tool.coverage.run]
-source = ["yaozarrs"]
-
-[tool.check-manifest]
-ignore = [
-    ".pre-commit-config.yaml",
-    ".ruff_cache/**/*",
-    "tests/**/*",
-    "uv.lock",
-]
 
 # https://github.com/crate-ci/typos/blob/master/docs/reference.md
 [tool.typos.default]
@@ -195,3 +189,7 @@ reportAttributeAccessIssue = false
 
 [tool.ty.rules]
 unresolved-attribute = "ignore"
+
+[tool.ty.src]
+# docs is currently ozmp v1. remove if/when we switch it to v2
+exclude = ["docs"]

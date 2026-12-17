@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 
-from yaozarrs import open_group, validate_ome_uri, validate_zarr_store
+from ome_zarr_models import open_group, validate_ome_uri, validate_zarr_store
 
 if TYPE_CHECKING:
     from collections.abc import Callable

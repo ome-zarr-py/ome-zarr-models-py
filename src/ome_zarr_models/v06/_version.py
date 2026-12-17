@@ -2,7 +2,7 @@ from typing import Annotated, Literal, TypeAlias, get_args
 
 from pydantic import AfterValidator
 
-from yaozarrs._errors import warn
+from ome_zarr_models._errors import warn
 
 
 def _warn_prerelease(v: str) -> str:

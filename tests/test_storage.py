@@ -13,7 +13,7 @@ from unittest.mock import Mock
 import pytest
 from pydantic import ValidationError
 
-from yaozarrs._zarr import _CachedMapper, open_group
+from ome_zarr_models._zarr import _CachedMapper, open_group
 
 try:
     import zarr
@@ -31,14 +31,14 @@ try:
 except ImportError:
     connection_exceptions = ()
 
-from yaozarrs import bioformats2raw_series, v04, v05, v06, validate_zarr_store
-from yaozarrs._errors import (
+from ome_zarr_models import bioformats2raw_series, v04, v05, v06, validate_zarr_store
+from ome_zarr_models._errors import (
     ErrorDetails,
     StorageErrorType,
     StorageValidationError,
     StorageValidationWarning,
 )
-from yaozarrs.v05._storage import StorageValidatorV05
+from ome_zarr_models.v05._storage import StorageValidatorV05
 
 
 @contextmanager

@@ -5,11 +5,11 @@ import re
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
-from yaozarrs import v06
-from yaozarrs._common._axis import AxesList as V05AxesList
-from yaozarrs._errors import ValidationWarning
-from yaozarrs.v06._axes import validate_multiscale_axes
-from yaozarrs.v06._coordinate_systems import CoordinateSystemsList
+from ome_zarr_models import v06
+from ome_zarr_models._common._axis import AxesList as V05AxesList
+from ome_zarr_models._errors import ValidationWarning
+from ome_zarr_models.v06._axes import validate_multiscale_axes
+from ome_zarr_models.v06._coordinate_systems import CoordinateSystemsList
 
 X = {"name": "x", "type": "space", "unit": "micrometer"}
 Y = {"name": "y", "type": "space", "unit": "micrometer"}

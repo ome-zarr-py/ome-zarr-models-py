@@ -5,7 +5,7 @@ import re
 import pytest
 from pydantic import ValidationError
 
-from yaozarrs import v06
+from ome_zarr_models import v06
 
 MULTISCALE = {
     "coordinateSystems": [

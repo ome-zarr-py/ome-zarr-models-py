@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from yaozarrs import v04
+from ome_zarr_models import v04
 
 V04_VALID_PLATES = [
     # Simple plate with minimal required fields

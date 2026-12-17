@@ -1,8 +1,8 @@
 import pytest
 from pydantic import ValidationError
 
-from yaozarrs import DimSpec, v05, validate_ome_object
-from yaozarrs._errors import ValidationWarning
+from ome_zarr_models import DimSpec, v05, validate_ome_object
+from ome_zarr_models._errors import ValidationWarning
 
 X_AXIS = {"name": "x", "type": "space", "unit": "millimeter"}
 Y_AXIS = {"name": "y", "type": "space", "unit": None}

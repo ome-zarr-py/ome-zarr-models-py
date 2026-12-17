@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Literal, TypeAlias
 
 import pytest
 
-import yaozarrs
+import ome_zarr_models
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -53,7 +53,7 @@ def test_image_dataset(version: VersionStr, write_demo_ome: Callable) -> None:
     with open(metadata_file) as f:
         metadata = json.load(f)
 
-    yaozarrs.validate_ome_json(json.dumps(metadata))
+    ome_zarr_models.validate_ome_json(json.dumps(metadata))
 
 
 @pytest.mark.parametrize("version", VERSIONS)
@@ -86,8 +86,8 @@ def test_labels_dataset(version: VersionStr, write_demo_ome: Callable) -> None:
     with open(metadata_file) as f:
         metadata = json.load(f)
 
-    yaozarrs.validate_ome_json(json.dumps(metadata))
-    # yaozarrs.from_uri(labels_path / ZATTRS[version])
+    ome_zarr_models.validate_ome_json(json.dumps(metadata))
+    # ome_zarr_models.from_uri(labels_path / ZATTRS[version])
 
 
 @pytest.mark.parametrize("version", VERSIONS)
@@ -123,4 +123,4 @@ def test_plate_dataset(version: VersionStr, write_demo_ome: Callable) -> None:
                 assert isinstance(field_group, zarr.Group)
                 assert isinstance(field_group["s0"], zarr.Array)
 
-    yaozarrs.validate_ome_uri(plate_path / ZATTRS[version])
+    ome_zarr_models.validate_ome_uri(plate_path / ZATTRS[version])

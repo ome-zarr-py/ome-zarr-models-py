@@ -1,4 +1,4 @@
-"""Yet another ome-zarr model."""
+"""A minimal Python package for reading and validating OME-Zarr (meta)data."""
 
 from typing import TYPE_CHECKING, Any
 
@@ -46,7 +46,7 @@ else:
             from importlib.metadata import PackageNotFoundError, version
 
             try:
-                return version("yaozarrs")
+                return version("ome_zarr_models")
             except PackageNotFoundError:  # pragma: no cover
                 return "uninstalled"
         raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

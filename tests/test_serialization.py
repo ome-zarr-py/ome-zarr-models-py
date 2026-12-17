@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from yaozarrs import v04, v05, v06, validate_ome_object
+from ome_zarr_models import v04, v05, v06, validate_ome_object
 
 AXES = [{"name": "y", "type": "space"}, {"name": "x", "type": "space"}]
 DATASETS = [

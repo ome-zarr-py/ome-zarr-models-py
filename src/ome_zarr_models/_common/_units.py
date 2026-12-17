@@ -3,7 +3,7 @@
 import sys
 from typing import Literal, TypeAlias, get_args
 
-from yaozarrs._errors import warn
+from ome_zarr_models._errors import warn
 
 ValidSpaceUnit: TypeAlias = Literal[
     "angstrom",
@@ -80,14 +80,14 @@ def warn_if_unexpected_unit(axis_type: str | None, unit: str | None) -> None:
 
 
 def _external_stacklevel() -> int:
-    """The `stacklevel` (for our caller) of the first frame outside yaozarrs/pydantic.
+    """Caller's `stacklevel` for the first frame outside ome_zarr_models/pydantic.
 
     (the axis validators run several frames deep, inside pydantic: this points the
     warning at the user's code instead)
     """
     level, frame = 1, sys._getframe(1)
     while frame and frame.f_globals.get("__name__", "").partition(".")[0] in (
-        "yaozarrs",
+        "ome_zarr_models",
         "pydantic",
     ):
         level, frame = level + 1, frame.f_back

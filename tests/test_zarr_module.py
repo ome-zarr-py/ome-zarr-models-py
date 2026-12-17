@@ -19,7 +19,7 @@ except ImportError:
 
 from pydantic import BaseModel
 
-from yaozarrs._zarr import (
+from ome_zarr_models._zarr import (
     ZarrArray,
     ZarrGroup,
     ZarrMetadata,
@@ -496,7 +496,7 @@ def test_zarrgroup_tree(write_demo_ome: Callable, version: str, type: str) -> No
 
 def test_zarrgroup_tree_plain_text(write_demo_ome: Callable) -> None:
     """Test plain text fallback when rich is not available."""
-    from yaozarrs._tree import _build_tree, _render_plain
+    from ome_zarr_models._tree import _build_tree, _render_plain
 
     path = write_demo_ome("image", version="0.5")
     group = open_group(path)

@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 
-from yaozarrs import (
+from ome_zarr_models import (
     ConversionWarning,
     DimSpec,
     convert_version,

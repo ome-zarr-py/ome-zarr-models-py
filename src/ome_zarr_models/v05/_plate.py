@@ -3,10 +3,10 @@ from typing import Annotated, Literal, Self
 from annotated_types import MinLen
 from pydantic import Field, model_validator
 
-from yaozarrs._base import _BaseModel, _OMEDocument
-from yaozarrs._common._node_names import RelaxedFOVPathName
-from yaozarrs._common._plate import Acquisition, Column, PlateDef, PlateWell, Row
-from yaozarrs._types import UNIQUE_ITEMS, duplicates
+from ome_zarr_models._base import _BaseModel, _OMEDocument
+from ome_zarr_models._common._node_names import RelaxedFOVPathName
+from ome_zarr_models._common._plate import Acquisition, Column, PlateDef, PlateWell, Row
+from ome_zarr_models._types import UNIQUE_ITEMS, duplicates
 
 __all__ = [  # noqa: RUF022  (don't resort, this is used for docs ordering)
     "Plate",
@@ -56,8 +56,8 @@ class Plate(_OMEDocument):
     !!! note
         See also:
 
-        - [`Well`][yaozarrs.v05.Well]
-        - [`FieldOfView`][yaozarrs.v05.FieldOfView]
+        - [`Well`][ome_zarr_models.v05.Well]
+        - [`FieldOfView`][ome_zarr_models.v05.FieldOfView]
     """
 
     version: Literal["0.5"] = Field(
@@ -85,7 +85,8 @@ class FieldOfView(_BaseModel):
     Wells typically contain multiple fields-of-view when the well area is larger
     than a single camera frame. Each field-of-view is a complete multiscale image.
 
-    This class appears within the `images` list of a [`WellDef`][yaozarrs.v05.WellDef].
+    This class appears within the `images` list of a
+    [`WellDef`][ome_zarr_models.v05.WellDef].
     """
 
     path: RelaxedFOVPathName = Field(

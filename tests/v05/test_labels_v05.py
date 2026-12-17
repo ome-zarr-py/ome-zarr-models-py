@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from yaozarrs import v05, validate_ome_object
+from ome_zarr_models import v05, validate_ome_object
 
 # Helper data
 COLOR_1 = {"label-value": 1, "rgba": [255, 0, 0, 255]}  # red

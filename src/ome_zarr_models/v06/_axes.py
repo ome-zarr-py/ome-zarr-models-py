@@ -5,15 +5,15 @@ from annotated_types import MinLen
 from pydantic import AfterValidator, Field, ValidationInfo, field_validator
 from typing_extensions import deprecated
 
-from yaozarrs._base import _BaseModel
-from yaozarrs._common._axis import build_axis
-from yaozarrs._common._units import (
+from ome_zarr_models._base import _BaseModel
+from ome_zarr_models._common._axis import build_axis
+from ome_zarr_models._common._units import (
     ValidSpaceUnit,
     ValidTimeUnit,
     warn_if_unexpected_unit,
 )
-from yaozarrs._errors import warn
-from yaozarrs._types import UNIQUE_ITEMS, duplicates
+from ome_zarr_models._errors import warn
+from ome_zarr_models._types import UNIQUE_ITEMS, duplicates
 
 __all__ = [  # noqa: RUF022  (don't resort, this is used for docs ordering)
     "Axis",
@@ -120,7 +120,7 @@ def CustomAxis(
     longName: str | None = None,
     discrete: bool | None = None,
 ) -> Axis:
-    """Deprecated: the same as [`Axis`][yaozarrs.v06.Axis] (use that instead)."""
+    """Deprecated: the same as [`Axis`][ome_zarr_models.v06.Axis] (use that instead)."""
     fields = {"type": type, "unit": unit, "longName": longName, "discrete": discrete}
     return build_axis(Axis, None, name=name, **fields)
 

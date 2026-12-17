@@ -8,7 +8,7 @@ from typing import Any, assert_type
 import pytest
 from pydantic import ValidationError
 
-from yaozarrs import (
+from ome_zarr_models import (
     ConversionWarning,
     convert_version,
     v04,

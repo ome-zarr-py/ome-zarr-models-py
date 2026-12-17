@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from yaozarrs import validate_ome_json
+from ome_zarr_models import validate_ome_json
 
 DATA = Path(__file__).parent / "data"
 

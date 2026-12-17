@@ -3,10 +3,10 @@ from typing import Annotated, Literal, Self
 from annotated_types import MinLen
 from pydantic import Field, NonNegativeInt, PositiveInt, model_validator
 
-from yaozarrs._base import ZarrGroupModel, _BaseModel
-from yaozarrs._common._node_names import RelaxedFOVPathName
-from yaozarrs._common._plate import check_plate_layout
-from yaozarrs._types import UNIQUE_ITEMS, duplicates
+from ome_zarr_models._base import ZarrGroupModel, _BaseModel
+from ome_zarr_models._common._node_names import RelaxedFOVPathName
+from ome_zarr_models._common._plate import check_plate_layout
+from ome_zarr_models._types import UNIQUE_ITEMS, duplicates
 
 __all__ = [  # noqa: RUF022  (don't resort, this is used for docs ordering)
     "Plate",
@@ -92,7 +92,7 @@ class PlateWell(_BaseModel):
 
     Maps a well's row/column position to its data location. This is a
     lightweight reference used in plate metadata, not the full well group
-    (see [`Well`][yaozarrs.v04.Well] for the complete well metadata).
+    (see [`Well`][ome_zarr_models.v04.Well] for the complete well metadata).
     """
 
     path: str = Field(
@@ -154,7 +154,8 @@ class FieldOfView(_BaseModel):
     Wells typically contain multiple fields-of-view when the well area is larger
     than a single camera frame. Each field-of-view is a complete multiscale image.
 
-    This class appears within the `images` list of a [`WellDef`][yaozarrs.v04.WellDef].
+    This class appears within the `images` list of a
+    [`WellDef`][ome_zarr_models.v04.WellDef].
     """
 
     path: RelaxedFOVPathName = Field(
@@ -243,8 +244,8 @@ class Plate(ZarrGroupModel):
     !!! note
         See also:
 
-        - [`Well`][yaozarrs.v04.Well]
-        - [`FieldOfView`][yaozarrs.v04.FieldOfView]
+        - [`Well`][ome_zarr_models.v04.Well]
+        - [`FieldOfView`][ome_zarr_models.v04.FieldOfView]
     """
 
     plate: PlateDef = Field(

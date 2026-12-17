@@ -18,9 +18,11 @@ collect_ignore = [
 ]
 
 SRC = Path(__file__).parent / "src"
-WRITE = SRC / "yaozarrs" / "write"
+WRITE = SRC / "ome_zarr_models" / "write"
 # doctests that read a public store over http
-NETWORK = {"yaozarrs._zarr.ZarrGroup.tree": "https://uk1s3.embassy.ebi.ac.uk/idr/"}
+NETWORK = {
+    "ome_zarr_models._zarr.ZarrGroup.tree": "https://uk1s3.embassy.ebi.ac.uk/idr/"
+}
 
 
 @cache

@@ -6,8 +6,8 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from yaozarrs import DimSpec, v06
-from yaozarrs._errors import ValidationWarning
+from ome_zarr_models import DimSpec, v06
+from ome_zarr_models._errors import ValidationWarning
 
 Y = {"name": "y", "type": "space", "unit": "micrometer"}
 X = {"name": "x", "type": "space", "unit": "micrometer"}

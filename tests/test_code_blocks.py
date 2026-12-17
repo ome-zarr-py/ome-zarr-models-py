@@ -11,11 +11,18 @@ from typing import Any
 import pytest
 
 ROOT = Path(__file__).parent.parent
+
+# Docs are not included yet.
+# Uncomment below to include them in the FILES to check
+# FILES = [
+#     path
+#     for path in [ROOT / "README.md", *sorted((ROOT / "docs").rglob("*.md"))]
+#     if "```python" in path.read_text(encoding="utf-8")
+# ]
 FILES = [
-    path
-    for path in [ROOT / "README.md", *sorted((ROOT / "docs").rglob("*.md"))]
-    if "```python" in path.read_text(encoding="utf-8")
+    ROOT / "README.md",
 ]
+
 # a python block, possibly indented (in a tab or admonition), and maybe marked with
 # `<!-- no-test -->` on the line before it (for schematic examples that can't run)
 BLOCK = re.compile(

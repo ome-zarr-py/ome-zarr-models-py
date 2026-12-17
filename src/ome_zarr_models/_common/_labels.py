@@ -5,7 +5,7 @@ from typing import Annotated, ClassVar
 from annotated_types import Interval, Len
 from pydantic import ConfigDict, Field
 
-from yaozarrs._base import _BaseModel
+from ome_zarr_models._base import _BaseModel
 
 Int8bit = Annotated[int, Interval(ge=0, le=255)]
 

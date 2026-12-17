@@ -3,7 +3,7 @@ from typing import Annotated, Literal
 from annotated_types import MinLen
 from pydantic import Field
 
-from yaozarrs._base import ZarrGroupModel
+from ome_zarr_models._base import ZarrGroupModel
 
 
 class Bf2Raw(ZarrGroupModel):

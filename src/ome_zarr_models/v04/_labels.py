@@ -3,9 +3,9 @@ from typing import Annotated, ClassVar, Literal
 from annotated_types import Interval, Len, MinLen
 from pydantic import ConfigDict, Field
 
-from yaozarrs._base import _BaseModel
-from yaozarrs._common._node_names import LabelPath
-from yaozarrs._types import UniqueList
+from ome_zarr_models._base import _BaseModel
+from ome_zarr_models._common._node_names import LabelPath
+from ome_zarr_models._types import UniqueList
 
 from ._image import Image
 
@@ -145,7 +145,7 @@ class LabelImage(Image):
     Label images must use integer data types.
 
     !!! note "Relationship to Image"
-        This is an [`Image`][yaozarrs.v04.Image] with additional `image-label`
+        This is an [`Image`][ome_zarr_models.v04.Image] with additional `image-label`
         metadata. The multiscale pyramids follow the same structure as regular
         images but contain integer segmentation masks instead of intensity data.
     """

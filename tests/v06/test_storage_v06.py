@@ -7,8 +7,8 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 
-from yaozarrs import validate_zarr_store
-from yaozarrs._errors import (
+from ome_zarr_models import validate_zarr_store
+from ome_zarr_models._errors import (
     StorageErrorType,
     StorageValidationError,
     StorageValidationWarning,

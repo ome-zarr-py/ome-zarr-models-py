@@ -7,7 +7,7 @@ from typing import Annotated, Any, TypeAlias
 
 from pydantic import AfterValidator, BeforeValidator
 
-from yaozarrs._errors import warn
+from ome_zarr_models._errors import warn
 
 BAD_NODE_RE = re.compile(r"^(?:|\.+|__.*|.*\/.*)$")
 """Regular expression matching invalid Zarr node names.
@@ -27,7 +27,7 @@ def validate_node_name(
     "risky" names include characters outside of the set [A-Za-z0-9._-/], which may
     cause issues on some filesystems or when used in URLs.
 
-    set YAOZARRS_ALLOW_RISKY_NODE_NAMES=1 to opt out of this warning.
+    set OZMP_ALLOW_RISKY_NODE_NAMES=1 to opt out of this warning.
 
     Parameters
     ----------
@@ -55,14 +55,14 @@ def validate_node_name(
         # note, we allow '/' here to support nested paths within a Zarr store
         # using logical paths rather than file system paths.
         risky_chars = re.findall(r"[^A-Za-z0-9._-]", part)
-        if risky_chars and not os.getenv("YAOZARRS_ALLOW_RISKY_NODE_NAMES"):
+        if risky_chars and not os.getenv("OZMP_ALLOW_RISKY_NODE_NAMES"):
             for_field = f" on field '{field_name}'" if field_name else ""
             warn(
                 f"The name {part!r}{for_field} contains potentially risky characters "
                 f"when used as a zarr node: {set(risky_chars)}.\nConsider using only "
                 "alphanumeric characters, dots (.), underscores (_), or hyphens (-) to "
                 "avoid issues on some filesystems or when used in URLs. "
-                "Set YAOZARRS_ALLOW_RISKY_NODE_NAMES=1 to suppress this warning.",
+                "Set OZMP_ALLOW_RISKY_NODE_NAMES=1 to suppress this warning.",
                 stacklevel=3,
             )
     return path
@@ -97,11 +97,11 @@ def _warn_non_spec_fov_name(path: Any) -> str:
     This is overly restrictive, so we allow a relaxed set of characters [A-Za-z0-9._-]
     but warn the user if they use characters outside of the spec.
 
-    set YAOZARRS_STRICT_FOV_NAMES=1 to enforce strict compliance.
-    set YAOZARRS_IGNORE_RISKY_FOV_NAMES=1 to suppress this warning.
+    set OZMP_STRICT_FOV_NAMES=1 to enforce strict compliance.
+    set OZMP_IGNORE_RISKY_FOV_NAMES=1 to suppress this warning.
     """
     _path = str(path)
-    if os.getenv("YAOZARRS_STRICT_FOV_NAMES"):
+    if os.getenv("OZMP_STRICT_FOV_NAMES"):
         strict_pattern = r"^[A-Za-z0-9]+$"
         if not re.match(strict_pattern, _path):
             raise ValueError(f"String should match pattern {strict_pattern}.")
@@ -111,10 +111,11 @@ def _warn_non_spec_fov_name(path: Any) -> str:
         raise ValueError(f"String should match pattern {relaxed_pattern}.")
 
     risky_chars = re.findall(r"[^A-Za-z0-9]", _path)
-    if risky_chars and not os.getenv("YAOZARRS_IGNORE_RISKY_FOV_NAMES"):
+    if risky_chars and not os.getenv("OZMP_IGNORE_RISKY_FOV_NAMES"):
         warn(
             f"The FieldOfView.path {_path!r} contains characters outside of the NGFF "
-            f"spec ([A-Za-z0-9]): {set(risky_chars)}.\nWhile yaozarrs DOES allow these "
+            f"spec ([A-Za-z0-9]): {set(risky_chars)}.\n"
+            "While ome_zarr_models DOES allow these "
             "characters, they are not strictly spec-compliant and may cause "
             "compatibility issues with strict NGFF-compliant tools or libraries.\n"
             "See https://github.com/ome/ngff-spec/pull/71.",

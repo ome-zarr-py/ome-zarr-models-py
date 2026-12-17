@@ -4,13 +4,13 @@ from typing import Annotated, Any, Self, TypeAlias, cast
 from annotated_types import Len, MinLen
 from pydantic import Field, model_validator
 
-from yaozarrs._base import _BaseModel, _OMEDocument
-from yaozarrs._common._image import check_resolution_order
-from yaozarrs._common._node_names import SuggestDatasetPath
-from yaozarrs._common._omero import Omero
-from yaozarrs._dim_spec import DimSpec
-from yaozarrs._errors import warn
-from yaozarrs._types import UniqueList
+from ome_zarr_models._base import _BaseModel, _OMEDocument
+from ome_zarr_models._common._image import check_resolution_order
+from ome_zarr_models._common._node_names import SuggestDatasetPath
+from ome_zarr_models._common._omero import Omero
+from ome_zarr_models._dim_spec import DimSpec
+from ome_zarr_models._errors import warn
+from ome_zarr_models._types import UniqueList
 
 from ._axes import Axis, validate_multiscale_axes
 from ._coordinate_systems import CoordinateSystem, CoordinateSystemsList
@@ -330,7 +330,7 @@ class Multiscale(_BaseModel):
 
         Examples
         --------
-        >>> from yaozarrs import DimSpec, v06
+        >>> from ome_zarr_models import DimSpec, v06
         >>> dims = [
         ...     DimSpec(name="t", size=512, unit="second"),
         ...     DimSpec(
@@ -413,7 +413,8 @@ class Image(_OMEDocument):
         ```
 
     !!! note
-        For the optional `labels` group, see [LabelsGroup][yaozarrs.v06.LabelsGroup].
+        For the optional `labels` group, see
+        [LabelsGroup][ome_zarr_models.v06.LabelsGroup].
     """
 
     version: VersionStr = Field(default="0.6", description="OME-NGFF version")

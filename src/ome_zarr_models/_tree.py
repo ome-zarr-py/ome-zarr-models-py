@@ -12,7 +12,7 @@ import re
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from yaozarrs._zarr import (
+from ome_zarr_models._zarr import (
     _BF2RAW,
     _IMAGE,
     _LABELS_GROUP,
@@ -102,7 +102,7 @@ def _get_ome_type_annotation(node: ZarrGroup | ZarrArray) -> str:
     cls = type(ome_meta)
     module = cls.__module__
 
-    # Extract version from module (e.g., 'yaozarrs.v05._image' -> 'v05')
+    # Extract version from module (e.g., 'ome_zarr_models.v05._image' -> 'v05')
     match = re.search(r"\.(v\d\d)\.", module)
     version = match.group(1) if match else ""
 

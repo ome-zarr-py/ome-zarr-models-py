@@ -3,10 +3,10 @@ from typing import Annotated, Literal, Self, TypeAlias
 from annotated_types import MinLen
 from pydantic import AfterValidator, Field, model_validator
 
-from yaozarrs._base import _BaseModel, _OMEDocument
-from yaozarrs._common._node_names import BAD_NODE_RE
-from yaozarrs._common._plate import Acquisition, Column, PlateDef, PlateWell, Row
-from yaozarrs._types import UNIQUE_ITEMS, duplicates
+from ome_zarr_models._base import _BaseModel, _OMEDocument
+from ome_zarr_models._common._node_names import BAD_NODE_RE
+from ome_zarr_models._common._plate import Acquisition, Column, PlateDef, PlateWell, Row
+from ome_zarr_models._types import UNIQUE_ITEMS, duplicates
 
 from ._version import VersionStr
 
@@ -53,8 +53,8 @@ class Plate(_OMEDocument):
     !!! note
         See also:
 
-        - [`Well`][yaozarrs.v06.Well]
-        - [`FieldOfView`][yaozarrs.v06.FieldOfView]
+        - [`Well`][ome_zarr_models.v06.Well]
+        - [`FieldOfView`][ome_zarr_models.v06.FieldOfView]
     """
 
     version: VersionStr = Field(default="0.6", description="OME-NGFF version")
@@ -98,7 +98,8 @@ class FieldOfView(_BaseModel):
     Wells typically contain multiple fields-of-view when the well area is larger
     than a single camera frame. Each field-of-view is a complete multiscale image.
 
-    This class appears within the `images` list of a [`WellDef`][yaozarrs.v06.WellDef].
+    This class appears within the `images` list of a
+    [`WellDef`][ome_zarr_models.v06.WellDef].
     """
 
     path: FieldOfViewPath = Field(

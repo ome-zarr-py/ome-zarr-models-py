@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from yaozarrs import DimSpec, v04, validate_ome_object
+from ome_zarr_models import DimSpec, v04, validate_ome_object
 
 X_AXIS = {"name": "x", "type": "space", "unit": "millimeter"}
 Y_AXIS = {"name": "y", "type": "space", "unit": None}
@@ -718,7 +718,7 @@ def test_v04_omero_models() -> None:
 def test_v04_axis_name_uniqueness_custom_validation() -> None:
     """Test that axis names must be unique - triggers custom validation logic."""
     # Import the validation function directly to test it
-    from yaozarrs._common._axis import _validate_axes_list
+    from ome_zarr_models._common._axis import _validate_axes_list
 
     # Create axes with same names but different types to bypass UniqueList
     axes = [

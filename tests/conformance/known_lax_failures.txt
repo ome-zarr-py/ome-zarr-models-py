@@ -1,4 +1,4 @@
-# oztest cases that yaozarrs only passes with `strict=True`: by default, we intentionally
+# oztest cases that ome_zarr_models only passes with `strict=True`: by default, we intentionally
 # coerce interpretable input ("0" for an int), but never output it.
 # Format: `<status> <slug>`.
 fail  parse_attributes/v0.4/core/invalid/well/non_integer_acquisition_id

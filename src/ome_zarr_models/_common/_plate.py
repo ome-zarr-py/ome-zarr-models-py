@@ -6,9 +6,9 @@ from typing import Annotated, Any, Self
 from annotated_types import MinLen
 from pydantic import Field, NonNegativeInt, PositiveInt, model_validator
 
-from yaozarrs._base import _BaseModel
-from yaozarrs._errors import warn
-from yaozarrs._types import UNIQUE_ITEMS, duplicates
+from ome_zarr_models._base import _BaseModel
+from ome_zarr_models._errors import warn
+from ome_zarr_models._types import UNIQUE_ITEMS, duplicates
 
 
 class Acquisition(_BaseModel):

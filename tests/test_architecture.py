@@ -1,14 +1,15 @@
 """Enforce import boundaries between spec versions and shared code.
 
 - A module belonging to a spec version (any module with a `vNN` component in its
-  dotted path, e.g. `yaozarrs.v05._image` or `yaozarrs.write.v05._write`) must
-  never directly import a module belonging to a *different* version.
+  dotted path, e.g. `ome_zarr_models.v05._image` or
+  `ome_zarr_models.write.v05._write`) must never directly import a module
+  belonging to a *different* version.
   Older versions must not change behavior as a side effect of work on newer ones.
-- `yaozarrs._common` holds building blocks shared across versions.  It must not
-  import any version module (or `yaozarrs.write`), and must not contain version
+- `ome_zarr_models._common` holds building blocks shared across versions.  It must not
+  import any version module (or `ome_zarr_models.write`), and must not contain version
   string literals (i.e. it may not branch on version: "fork, don't flag").
-- `yaozarrs.write._common` is the same for the writers: no version modules, and no
-  version string literals.
+- `ome_zarr_models.write._common` is the same for the writers: no version modules,
+  and no version string literals.
 - A field alias goes inside `Annotated` (`x: Annotated[int, Field(alias="x-y")]`),
   never in an assigned `Field` (`x: int = Field(alias="x-y")`): type checkers
   (PEP 681) take the latter's alias as the `__init__` parameter name, so `Model(x=1)`
@@ -24,7 +25,7 @@ from pathlib import Path
 import pytest
 
 SRC = Path(__file__).parent.parent / "src"
-PY_FILES = sorted((SRC / "yaozarrs").rglob("*.py"))
+PY_FILES = sorted((SRC / "ome_zarr_models").rglob("*.py"))
 VERSION_PART = re.compile(r"v\d\d")
 VERSION_LITERAL = re.compile(r"0\.\d+(\.\d+)?((rc|\.dev)\d+)?")
 
@@ -36,7 +37,7 @@ def _module_name(path: Path) -> str:
     return ".".join(parts)
 
 
-COMMON_PACKAGES = ("yaozarrs._common", "yaozarrs.write._common")
+COMMON_PACKAGES = ("ome_zarr_models._common", "ome_zarr_models.write._common")
 COMMON_FILES = [p for p in PY_FILES if _module_name(p).startswith(COMMON_PACKAGES)]
 
 
@@ -61,7 +62,7 @@ def _imported_modules(path: Path) -> list[str]:
             out.append(name)
             # `from pkg import submodule` imports the submodule too
             out.extend(f"{name}.{alias.name}" for alias in node.names)
-    return [m for m in out if m.startswith("yaozarrs")]
+    return [m for m in out if m.startswith("ome_zarr_models")]
 
 
 @pytest.mark.parametrize("path", PY_FILES, ids=[_module_name(p) for p in PY_FILES])
@@ -73,11 +74,15 @@ def test_import_boundaries(path: Path) -> None:
         bad = [m for m in imported if _version_of(m) not in (None, version)]
         assert not bad, f"{module} ({version}) imports other versions: {bad}"
 
-    if module.startswith("yaozarrs._common"):
-        bad = [m for m in imported if _version_of(m) or m.startswith("yaozarrs.write")]
+    if module.startswith("ome_zarr_models._common"):
+        bad = [
+            m
+            for m in imported
+            if _version_of(m) or m.startswith("ome_zarr_models.write")
+        ]
         assert not bad, f"{module} imports version-specific modules: {bad}"
 
-    if module.startswith("yaozarrs.write._common"):
+    if module.startswith("ome_zarr_models.write._common"):
         bad = [m for m in imported if _version_of(m)]
         assert not bad, f"{module} imports version-specific modules: {bad}"
 

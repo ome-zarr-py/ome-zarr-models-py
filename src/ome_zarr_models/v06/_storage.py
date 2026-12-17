@@ -3,7 +3,7 @@
 This module provides functions to validate that OME-ZARR v0.6 storage structures
 conform to the specification requirements for directory layout, file existence,
 and metadata consistency.  The traversal itself is shared
-(`yaozarrs._common._storage.StorageValidator`).
+(`ome_zarr_models._common._storage.StorageValidator`).
 """
 
 from __future__ import annotations
@@ -11,22 +11,22 @@ from __future__ import annotations
 import posixpath
 from typing import TYPE_CHECKING, Any, TypeAlias, cast
 
-from yaozarrs._common._storage import (
+from ome_zarr_models._common._storage import (
     StorageValidator,
     _build_fs_path,
     _invalid_ctx,
     _shape_problem,
     _StoredParameters,
 )
-from yaozarrs._errors import StorageErrorType, ValidationResult
-from yaozarrs._validate import validate_ome_object, validate_ome_uri
-from yaozarrs._zarr import ZarrArray, ZarrGroup
-from yaozarrs.v06._bf2raw import Bf2Raw, Series
-from yaozarrs.v06._image import Image, Multiscale
-from yaozarrs.v06._labels import LabelImage, LabelsGroup
-from yaozarrs.v06._plate import Plate, Well
-from yaozarrs.v06._scene import Scene
-from yaozarrs.v06._transforms import (
+from ome_zarr_models._errors import StorageErrorType, ValidationResult
+from ome_zarr_models._validate import validate_ome_object, validate_ome_uri
+from ome_zarr_models._zarr import ZarrArray, ZarrGroup
+from ome_zarr_models.v06._bf2raw import Bf2Raw, Series
+from ome_zarr_models.v06._image import Image, Multiscale
+from ome_zarr_models.v06._labels import LabelImage, LabelsGroup
+from ome_zarr_models.v06._plate import Plate, Well
+from ome_zarr_models.v06._scene import Scene
+from ome_zarr_models.v06._transforms import (
     AffineTransformation,
     BijectionTransformation,
     ByDimensionTransformation,
@@ -38,18 +38,18 @@ from yaozarrs.v06._transforms import (
     _own_ndim,
     check_transform_ndim,
 )
-from yaozarrs.v06._zarr_json import OMEAttributes, OMEZarrGroupJSON
+from ome_zarr_models.v06._zarr_json import OMEAttributes, OMEZarrGroupJSON
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator, Mapping
 
-    from yaozarrs._common._storage import Loc
+    from ome_zarr_models._common._storage import Loc
 
     # (in method signatures, the class attributes `Image` and `LabelImage` would
     # shadow the models of the same name, so they're spelled out there)
-    from yaozarrs.v06 import _image, _labels
-    from yaozarrs.v06._coordinate_systems import CoordinateSystem
-    from yaozarrs.v06._transforms import CoordinateTransformation
+    from ome_zarr_models.v06 import _image, _labels
+    from ome_zarr_models.v06._coordinate_systems import CoordinateSystem
+    from ome_zarr_models.v06._transforms import CoordinateTransformation
 
 # a node of the transformations graph:
 # (image path, or None for the scene itself; multiscales index; coordinate system name)

@@ -7,10 +7,10 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-import yaozarrs
-from yaozarrs import v05, v06
-from yaozarrs._errors import StorageValidationError, ValidationWarning
-from yaozarrs._tree import render_tree
+import ome_zarr_models
+from ome_zarr_models import v05, v06
+from ome_zarr_models._errors import StorageValidationError, ValidationWarning
+from ome_zarr_models._tree import render_tree
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -52,13 +52,13 @@ V05_DATASETS = [
 
 
 def test_validate_ome_json() -> None:
-    doc = yaozarrs.validate_ome_json(json.dumps(ZARR_JSON))
+    doc = ome_zarr_models.validate_ome_json(json.dumps(ZARR_JSON))
     assert isinstance(doc, v06.OMEZarrGroupJSON)
     assert isinstance(doc.attributes.ome, v06.Image)
 
 
 def test_validate_ome_object() -> None:
-    assert isinstance(yaozarrs.validate_ome_object(IMAGE_OME), v06.Image)
+    assert isinstance(ome_zarr_models.validate_ome_object(IMAGE_OME), v06.Image)
     plate = {
         "version": "0.6",
         "plate": {
@@ -67,11 +67,13 @@ def test_validate_ome_object() -> None:
             "wells": [{"path": "A/1", "rowIndex": 0, "columnIndex": 0}],
         },
     }
-    assert isinstance(yaozarrs.validate_ome_object(plate), v06.Plate)
+    assert isinstance(ome_zarr_models.validate_ome_object(plate), v06.Plate)
     # a v0.5 document still resolves to v05
     v05_plate = {**plate, "version": "0.5"}
-    assert isinstance(yaozarrs.validate_ome_object(v05_plate), v05.Plate)
-    assert isinstance(yaozarrs.validate_ome_object({"ome": plate}), v06.OMEAttributes)
+    assert isinstance(ome_zarr_models.validate_ome_object(v05_plate), v05.Plate)
+    assert isinstance(
+        ome_zarr_models.validate_ome_object({"ome": plate}), v06.OMEAttributes
+    )
 
 
 def test_shared_class_warns_once() -> None:
@@ -85,7 +87,7 @@ def test_shared_class_warns_once() -> None:
         },
     }
     with pytest.warns(ValidationWarning, match="differ only by case") as record:
-        assert isinstance(yaozarrs.validate_ome_object(plate), v06.Plate)
+        assert isinstance(ome_zarr_models.validate_ome_object(plate), v06.Plate)
     assert len(record) == 1
 
 
@@ -99,7 +101,7 @@ def v06_store(tmp_path: Path) -> Path:
 
 def test_zarr_group_ome_metadata(v06_store: Path) -> None:
     pytest.importorskip("fsspec")
-    group = yaozarrs.open_group(v06_store)
+    group = ome_zarr_models.open_group(v06_store)
     assert group.ome_version() == "0.6"
     assert isinstance(group.ome_metadata(), v06.Image)
 
@@ -109,26 +111,26 @@ def test_zarr_group_prerelease_version(v06_store: Path) -> None:
     doc = {**ZARR_JSON, "attributes": {"ome": {**IMAGE_OME, "version": "0.6rc0"}}}
     (v06_store / "zarr.json").write_text(json.dumps(doc))
     with pytest.warns(ValidationWarning, match="pre-release"):
-        meta = yaozarrs.open_group(v06_store).ome_metadata()
+        meta = ome_zarr_models.open_group(v06_store).ome_metadata()
     assert isinstance(meta, v06.Image)
 
 
 def test_tree_annotation(v06_store: Path) -> None:
     pytest.importorskip("fsspec")
-    assert "<- v06.Image" in render_tree(yaozarrs.open_group(v06_store))
+    assert "<- v06.Image" in render_tree(ome_zarr_models.open_group(v06_store))
 
 
 def test_storage_validation(v06_store: Path) -> None:
     pytest.importorskip("fsspec")
     # (the store holds metadata only, so the v0.6 validator finds no arrays)
     with pytest.raises(StorageValidationError, match="dataset_path_not_found"):
-        yaozarrs.validate_zarr_store(v06_store)
+        ome_zarr_models.validate_zarr_store(v06_store)
 
 
 def test_dev4_dispatches_to_v06() -> None:
     doc = {**ZARR_JSON, "attributes": {"ome": {**IMAGE_OME, "version": "0.6.dev4"}}}
     with pytest.warns(ValidationWarning, match="pre-release"):
-        obj = yaozarrs.validate_ome_json(json.dumps(doc))
+        obj = ome_zarr_models.validate_ome_json(json.dumps(doc))
     assert isinstance(obj, v06.OMEZarrGroupJSON)
 
 
@@ -138,7 +140,7 @@ def test_version_required_in_json() -> None:
     with pytest.raises(ValueError, match="MUST contain a 'version' key"):
         v06.Image.model_validate_json(json.dumps(ome))
     with pytest.raises(ValueError, match="MUST contain a 'version' key"):
-        yaozarrs.validate_ome_json(json.dumps(ome), v06.Image)
+        ome_zarr_models.validate_ome_json(json.dumps(ome), v06.Image)
     # ... but in Python it has a default, and dumps always include it
     image = v06.Image.model_validate(ome)
     assert image.model_dump(exclude_unset=True)["version"] == "0.6"

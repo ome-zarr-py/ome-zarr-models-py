@@ -3,8 +3,8 @@ from pathlib import Path
 
 import pytest
 
-from yaozarrs import v04, v05, validate_ome_uri
-from yaozarrs._base import ZarrGroupModel
+from ome_zarr_models import v04, v05, validate_ome_uri
+from ome_zarr_models._base import ZarrGroupModel
 
 HAVE_FSSPEC = importlib.util.find_spec("fsspec")
 DATA = Path(__file__).parent / "data"

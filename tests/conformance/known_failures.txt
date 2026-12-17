@@ -1,4 +1,4 @@
-# oztest cases that yaozarrs does not pass, and the status each one gets, as of the
+# oztest cases that ome_zarr_models does not pass, and the status each one gets, as of the
 # commit pinned in the justfile.  Format: `<status> <slug>`.
 
 # Questionable case: the vector field's multiscale has 3 axes (vector, y, x) but a

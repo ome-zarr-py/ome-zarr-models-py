@@ -3,7 +3,7 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-from yaozarrs import v06
+from ome_zarr_models import v06
 
 
 def test_bf2raw_and_series() -> None:

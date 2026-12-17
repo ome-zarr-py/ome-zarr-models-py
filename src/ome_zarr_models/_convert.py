@@ -450,7 +450,7 @@ def convert_version(
 
     Examples
     --------
-    >>> from yaozarrs import DimSpec, convert_version, v04
+    >>> from ome_zarr_models import DimSpec, convert_version, v04
     >>> dims = [DimSpec(name="y", size=64), DimSpec(name="x", size=64)]
     >>> image = v04.Image(multiscales=[v04.Multiscale.from_dims(dims)])
     >>> convert_version(image, "0.6").version

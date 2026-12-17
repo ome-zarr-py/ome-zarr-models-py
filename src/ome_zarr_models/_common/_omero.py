@@ -3,8 +3,8 @@ from typing import Annotated, ClassVar, Literal
 
 from pydantic import AfterValidator, ConfigDict, Field
 
-from yaozarrs._base import _BaseModel
-from yaozarrs._errors import warn
+from ome_zarr_models._base import _BaseModel
+from ome_zarr_models._errors import warn
 
 
 class OmeroWindow(_BaseModel):

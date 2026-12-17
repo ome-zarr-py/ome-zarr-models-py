@@ -8,7 +8,8 @@ released (frozen) versions, so changing behavior here changes those versions too
 - Never branch on version (no version string literals here).  If a newer version
   needs different behavior, fork the class into that version's package instead
   ("fork, don't flag").
-- Never import from version packages (`yaozarrs.v04`, `yaozarrs.v05`, ...).
+- Never import from version packages (`ome_zarr_models.v04`,
+  `ome_zarr_models.v05`, ...).
 
 Guarded by tests/test_frozen_schemas.py and tests/test_architecture.py.
 """

@@ -42,10 +42,10 @@ from pydantic import (
     model_validator,
 )
 
-from yaozarrs import v04, v05, v06
-from yaozarrs._base import type_adapter
-from yaozarrs.v04._zarr_json import _discriminate_ome_v04_metadata
-from yaozarrs.v06._version import VERSIONS as V06_VERSIONS
+from ome_zarr_models import v04, v05, v06
+from ome_zarr_models._base import type_adapter
+from ome_zarr_models.v04._zarr_json import _discriminate_ome_v04_metadata
+from ome_zarr_models.v06._version import VERSIONS as V06_VERSIONS
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Callable, Iterable
@@ -539,7 +539,7 @@ class _CachedMapper(Mapping[str, bytes]):
 
 
 class ZarrNode:
-    """Base class for zarr nodes ([yaozarrs.ZarrGroup][] and [yaozarrs._zarr.ZarrArray][]).
+    """Base class for zarr nodes ([ome_zarr_models.ZarrGroup][] and [ome_zarr_models._zarr.ZarrArray][]).
 
     This is a minimal implementation that provides access to metadata and hierarchy
     traversal without requiring a full zarr-python dependency.  You cannot read array
@@ -707,9 +707,9 @@ class ZarrGroup(ZarrNode):
     """Minimal wrapper around a zarr v2/v3 group.
 
     !!!important
-        Requires `yaozarrs[io]` or `fsspec` to be installed, unless the store is a
-        mapping that you provide yourself, or a zarr-python group or store (see
-        [`yaozarrs.open_group`][]).
+        Requires `ome_zarr_models[io]` or `fsspec` to be installed, unless the store
+        is a mapping that you provide yourself, or a zarr-python group or store (see
+        [`ome_zarr_models.open_group`][]).
 
     This class exists to provide minimal zarr group functionality, needed for hierarchy
     traversal and structural validation, without requiring a dependency on a full blown
@@ -770,8 +770,8 @@ class ZarrGroup(ZarrNode):
     def validate(self, *, strict: bool | None = None) -> Self:
         """Validate the zarr group structure.
 
-        This is a convenience method that calls [`yaozarrs.validate_zarr_store`][]
-        on this group.
+        This is a convenience method that calls
+        [`ome_zarr_models.validate_zarr_store`][] on this group.
 
         Parameters
         ----------
@@ -784,7 +784,7 @@ class ZarrGroup(ZarrNode):
         StorageValidationError
             If the storage structure is invalid.
         """
-        from yaozarrs._validate import validate_zarr_store
+        from ome_zarr_models._validate import validate_zarr_store
 
         validate_zarr_store(self, strict=strict)
         return self
@@ -837,13 +837,13 @@ class ZarrGroup(ZarrNode):
             └── 🖼️ 0
                 └── zarr.json  <- v05.LabelImage
         """
-        from yaozarrs._tree import render_tree
+        from ome_zarr_models._tree import render_tree
 
         return render_tree(self, depth=depth, max_per_level=max_per_level)
 
     def __rich__(self) -> rich.tree.Tree:
         """Rich representation for use with rich library."""
-        from yaozarrs._tree import _build_tree, _render_rich
+        from ome_zarr_models._tree import _build_tree, _render_rich
 
         tree = _build_tree(self, depth=4, max_per_level=6)
         return _render_rich(tree)
@@ -851,7 +851,7 @@ class ZarrGroup(ZarrNode):
     def ome_metadata(
         self, *, version: str | None = None, strict: bool | None = None
     ) -> v06.OMEMetadata | v05.OMEMetadata | v04.OMEZarrGroupJSON | None:
-        """Return the OME metadata (as a yaozarrs object) if present, else None.
+        """Return the OME metadata (as a ome_zarr_models object) if present, else None.
 
         Parameters
         ----------
@@ -859,7 +859,7 @@ class ZarrGroup(ZarrNode):
             Optional OME-Zarr version to use when parsing metadata.
             If not provided (default), will attempt to infer from local or inherited
             attrs.  This determines the union of types that will be tried when casting
-            metadata to a yaozarrs model.
+            metadata to a ome_zarr_models model.
         strict : bool | None
             If `True`, reject input that would otherwise be coerced to the right type
             (e.g. `"1"` for an integer). By default, such input is accepted.
@@ -867,7 +867,8 @@ class ZarrGroup(ZarrNode):
         Returns
         -------
         BaseModel | None
-            A yaozarrs OME metadata model (v0.4, v0.5 or v0.6) if found, else None.
+            A ome_zarr_models OME metadata model (v0.4, v0.5 or v0.6) if found,
+            else None.
         """
         if strict or not hasattr(self, "_ome_metadata"):
             meta = self._metadata
@@ -1156,7 +1157,8 @@ def open_group(
     """Open a zarr v2/v3 group from a URI or a mapping.
 
     !!!important
-        Requires `yaozarrs[io]` or `fsspec` to be installed to open a path or URI.
+        Requires `ome_zarr_models[io]` or `fsspec` to be installed to open a path
+        or URI.
 
     Returns a small wrapper around the zarr group that allows reading metadata and
     traversing the hierarchy.
@@ -1209,7 +1211,7 @@ def open_group(
     except ImportError as e:
         raise ImportError(
             "fsspec package is required for open_group() with a path or URI.  "
-            "Please install with `pip install yaozarrs[io]` or "
+            "Please install with `pip install ome_zarr_models[io]` or "
             "`pip install fsspec`, or pass a mapping of store keys to bytes instead."
         ) from e
 
@@ -1289,7 +1291,7 @@ def bioformats2raw_series(
     consecutively numbered child nodes `0`, `1`, ..., up to the first missing number.
 
     This only finds the paths: it doesn't check that each one holds a valid image
-    (use [`validate_zarr_store`][yaozarrs.validate_zarr_store] for that).
+    (use [`validate_zarr_store`][ome_zarr_models.validate_zarr_store] for that).
 
     Parameters
     ----------
@@ -1315,7 +1317,7 @@ def bioformats2raw_series(
     visiting them:
 
     ```python
-    from yaozarrs import bioformats2raw_series, open_group
+    from ome_zarr_models import bioformats2raw_series, open_group
 
     root = open_group("path/to/collection.ome.zarr")
     paths = bioformats2raw_series(root)

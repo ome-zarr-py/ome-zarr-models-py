@@ -12,9 +12,15 @@ from typing import TYPE_CHECKING, Any
 import pytest
 from pydantic import ValidationError
 
-import yaozarrs
-from yaozarrs import DimSpec, open_group, v06, validate_ome_json, validate_zarr_store
-from yaozarrs._errors import StorageValidationError, StorageValidationWarning
+import ome_zarr_models
+from ome_zarr_models import (
+    DimSpec,
+    open_group,
+    v06,
+    validate_ome_json,
+    validate_zarr_store,
+)
+from ome_zarr_models._errors import StorageValidationError, StorageValidationWarning
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -100,7 +106,7 @@ def _array(dtype: str) -> bytes:
 @pytest.mark.parametrize("version", ["0.5", "0.6"])
 def test_label_dtype_checked_without_image_label(version: str) -> None:
     # a path listed in `labels` is a label image, with or without `image-label`
-    ms = getattr(yaozarrs, f"v0{version[-1]}").Multiscale.from_dims(
+    ms = getattr(ome_zarr_models, f"v0{version[-1]}").Multiscale.from_dims(
         [DimSpec(name="y", size=4), DimSpec(name="x", size=4)]
     )
     ome = {"version": version, "multiscales": [ms.model_dump(mode="json")]}

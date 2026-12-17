@@ -5,8 +5,8 @@ import re
 import pytest
 from pydantic import ValidationError
 
-from yaozarrs import v06
-from yaozarrs._errors import ValidationWarning
+from ome_zarr_models import v06
+from ome_zarr_models._errors import ValidationWarning
 
 COLUMNS = [{"name": "1"}, {"name": "2"}]
 ROWS = [{"name": "A"}, {"name": "B"}]

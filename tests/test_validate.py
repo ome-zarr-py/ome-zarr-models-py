@@ -8,9 +8,9 @@ from typing import TYPE_CHECKING, Any
 import pytest
 from pydantic import ValidationError
 
-import yaozarrs
-from yaozarrs import v04, v05, v06
-from yaozarrs._errors import ValidationWarning
+import ome_zarr_models
+from ome_zarr_models import v04, v05, v06
+from ome_zarr_models._errors import ValidationWarning
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -72,8 +72,8 @@ def _zarr_json(ome: dict) -> dict:
     ids=["v04", "v05", "v05-attributes", "v05-group", "v05-plate", "no-version"],
 )
 def test_dispatch(obj: dict, cls: type) -> None:
-    assert isinstance(yaozarrs.validate_ome_object(obj), cls)
-    assert isinstance(yaozarrs.validate_ome_json(json.dumps(obj)), cls)
+    assert isinstance(ome_zarr_models.validate_ome_object(obj), cls)
+    assert isinstance(ome_zarr_models.validate_ome_json(json.dumps(obj)), cls)
 
 
 @pytest.mark.parametrize(
@@ -86,15 +86,15 @@ def test_dispatch(obj: dict, cls: type) -> None:
     ids=["v04", "v05", "v06"],
 )
 def test_label_image_dumped_by_field_name(obj: dict, cls: type) -> None:
-    dumped = yaozarrs.validate_ome_object(obj).model_dump(by_alias=False)
+    dumped = ome_zarr_models.validate_ome_object(obj).model_dump(by_alias=False)
     assert "image_label" in dumped
-    assert isinstance(yaozarrs.validate_ome_object(dumped), cls)
+    assert isinstance(ome_zarr_models.validate_ome_object(dumped), cls)
 
 
 def test_validate_ome_uri(tmp_path: Any) -> None:
     pytest.importorskip("fsspec")
     (tmp_path / "zarr.json").write_text(json.dumps(_zarr_json(V05_PLATE)))
-    obj = yaozarrs.validate_ome_uri(tmp_path)
+    obj = ome_zarr_models.validate_ome_uri(tmp_path)
     assert isinstance(obj, v05.OMEZarrGroupJSON)
     assert isinstance(obj.attributes.ome, v05.Plate)
 
@@ -104,14 +104,14 @@ def test_other_versions_dont_warn() -> None:
     axes = [{**AXES[0], "unit": "lightyear"}, AXES[1]]
     img = {**V05_IMAGE, "multiscales": [{"axes": axes, "datasets": DATASETS}]}
     with pytest.warns(ValidationWarning, match="lightyear") as record:
-        yaozarrs.validate_ome_object(img)
+        ome_zarr_models.validate_ome_object(img)
     assert len(record) == 1
 
 
 def test_errors_only_for_declared_version() -> None:
     img = {**V05_IMAGE, "multiscales": [{"axes": AXES, "datasets": []}]}
     with pytest.raises(ValidationError) as exc_info:
-        yaozarrs.validate_ome_object(img)
+        ome_zarr_models.validate_ome_object(img)
     assert exc_info.value.error_count() == 1
     assert exc_info.value.errors()[0]["loc"][0] == "v05-metadata"
 
@@ -139,9 +139,9 @@ def test_unknown_version_is_rejected(obj: dict, loc: tuple) -> None:
     # (rather than being tried against other versions, which may ignore it), with
     # a single error saying which versions are supported
     with pytest.raises(ValidationError) as from_obj:
-        yaozarrs.validate_ome_object(obj)
+        ome_zarr_models.validate_ome_object(obj)
     with pytest.raises(ValidationError) as from_json:
-        yaozarrs.validate_ome_json(json.dumps(obj))
+        ome_zarr_models.validate_ome_json(json.dumps(obj))
     for exc_info in (from_obj, from_json):
         (err,) = exc_info.value.errors()
         assert err["type"] == "unsupported_version"
@@ -153,7 +153,7 @@ def test_unknown_version_from_uri(tmp_path: Path) -> None:
     pytest.importorskip("fsspec")
     (tmp_path / "zarr.json").write_text(json.dumps(_zarr_json({"version": "0.3"})))
     with pytest.raises(ValidationError, match=r"Unsupported OME-Zarr version '0\.3'"):
-        yaozarrs.validate_ome_uri(tmp_path)
+        ome_zarr_models.validate_ome_uri(tmp_path)
 
 
 PLATE = {k: v for k, v in V05_PLATE.items() if k != "version"}
@@ -171,9 +171,9 @@ PLATE = {k: v for k, v in V05_PLATE.items() if k != "version"}
 def test_missing_version_is_not_guessed(obj: dict, loc: tuple | None) -> None:
     # (a plate is the same in v0.5 and v0.6, so it used to pass as the first of them)
     with pytest.raises(ValidationError) as from_dict:
-        yaozarrs.validate_ome_object(obj)
+        ome_zarr_models.validate_ome_object(obj)
     with pytest.raises(ValidationError) as from_json:
-        yaozarrs.validate_ome_json(json.dumps(obj))
+        ome_zarr_models.validate_ome_json(json.dumps(obj))
     for exc_info in (from_dict, from_json):
         errors = exc_info.value.errors()
         assert len(errors) == 1  # (not one per version's models)
@@ -183,12 +183,12 @@ def test_missing_version_is_not_guessed(obj: dict, loc: tuple | None) -> None:
 
 def test_documents_valid_without_version() -> None:
     # v0.4 metadata doesn't need a version, nor does a v0.5 labels group
-    assert isinstance(yaozarrs.validate_ome_object(PLATE), v04.Plate)
-    labels = yaozarrs.validate_ome_object({"ome": {"labels": ["cells"]}})
+    assert isinstance(ome_zarr_models.validate_ome_object(PLATE), v04.Plate)
+    labels = ome_zarr_models.validate_ome_object({"ome": {"labels": ["cells"]}})
     assert isinstance(labels, v05.OMEAttributes)
     # and models of a given version fill it in
     assert v06.Plate.model_validate(PLATE).version == "0.6"
-    assert yaozarrs.validate_ome_object(PLATE, v05.Plate).version == "0.5"
+    assert ome_zarr_models.validate_ome_object(PLATE, v05.Plate).version == "0.5"
 
 
 @pytest.mark.parametrize(
@@ -207,14 +207,14 @@ def test_documents_valid_without_version() -> None:
 )
 def test_malformed(obj: Any) -> None:
     with pytest.raises(ValidationError):
-        yaozarrs.validate_ome_object(obj)
+        ome_zarr_models.validate_ome_object(obj)
 
 
 @pytest.mark.parametrize("data", ["{not json", b"\xff"])
 def test_malformed_json(data: str | bytes) -> None:
     # (still a ValidationError, not the JSONDecodeError of re-parsing it)
     with pytest.raises(ValidationError):
-        yaozarrs.validate_ome_json(data)
+        ome_zarr_models.validate_ome_json(data)
 
 
 COERCIBLE = [
@@ -242,24 +242,26 @@ COERCIBLE = [
 
 @pytest.mark.parametrize("obj", COERCIBLE)
 def test_strict_rejects_what_is_coerced_by_default(obj: dict) -> None:
-    yaozarrs.validate_ome_object(obj)
-    yaozarrs.validate_ome_json(json.dumps(obj))
+    ome_zarr_models.validate_ome_object(obj)
+    ome_zarr_models.validate_ome_json(json.dumps(obj))
     with pytest.raises(ValidationError):
-        yaozarrs.validate_ome_object(obj, strict=True)
+        ome_zarr_models.validate_ome_object(obj, strict=True)
     with pytest.raises(ValidationError):
-        yaozarrs.validate_ome_json(json.dumps(obj), strict=True)
+        ome_zarr_models.validate_ome_json(json.dumps(obj), strict=True)
 
 
 @pytest.mark.parametrize("obj", COERCIBLE)
 def test_coerced_input_is_never_output(obj: dict) -> None:
-    dumped = yaozarrs.validate_ome_object(obj).model_dump_json(exclude_unset=True)
-    yaozarrs.validate_ome_json(dumped, strict=True)
+    dumped = ome_zarr_models.validate_ome_object(obj).model_dump_json(
+        exclude_unset=True
+    )
+    ome_zarr_models.validate_ome_json(dumped, strict=True)
 
 
 @pytest.mark.parametrize("obj", [V04_IMAGE, V05_IMAGE, V05_PLATE, V06_IMAGE])
 def test_strict_accepts_valid_documents(obj: dict) -> None:
-    yaozarrs.validate_ome_object(obj, strict=True)
-    yaozarrs.validate_ome_json(json.dumps(obj), strict=True)
+    ome_zarr_models.validate_ome_object(obj, strict=True)
+    ome_zarr_models.validate_ome_json(json.dumps(obj), strict=True)
 
 
 @pytest.mark.parametrize("mod", [v04, v05, v06], ids=lambda m: m.__name__)
@@ -268,4 +270,4 @@ def test_bf2raw_layout_defaults_to_3(mod: Any) -> None:
     # the default doesn't make a document without the key a bioformats2raw one
     doc = {} if mod is v04 else {"version": mod.Bf2Raw().version}
     with pytest.raises(ValidationError):
-        yaozarrs.validate_ome_object(doc)
+        ome_zarr_models.validate_ome_object(doc)

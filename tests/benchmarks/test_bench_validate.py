@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from yaozarrs import v05, validate_ome_json, validate_ome_object
+from ome_zarr_models import v05, validate_ome_json, validate_ome_object
 
 if TYPE_CHECKING:
     from pytest_codspeed import BenchmarkFixture

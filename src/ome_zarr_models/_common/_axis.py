@@ -6,8 +6,8 @@ from annotated_types import Len
 from pydantic import AfterValidator, Field, ValidationInfo, field_validator
 from typing_extensions import deprecated
 
-from yaozarrs._base import _BaseModel
-from yaozarrs._types import UNIQUE_ITEMS
+from ome_zarr_models._base import _BaseModel
+from ome_zarr_models._types import UNIQUE_ITEMS
 
 from ._units import ValidSpaceUnit, ValidTimeUnit, warn_if_unexpected_unit
 
@@ -80,7 +80,7 @@ def ChannelAxis(
 
 @deprecated("`CustomAxis` is deprecated: use `Axis` instead (it's the same).")
 def CustomAxis(*, name: str, type: str | None = None, unit: str | None = None) -> Axis:
-    """Deprecated: the same as [`Axis`][yaozarrs.v05.Axis] (use that instead)."""
+    """Deprecated: the same as [`Axis`][ome_zarr_models.v05.Axis] (use that instead)."""
     return build_axis(Axis, None, name=name, type=type, unit=unit)
 
 

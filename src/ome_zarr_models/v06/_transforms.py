@@ -9,10 +9,10 @@ from pydantic import (
     model_validator,
 )
 
-from yaozarrs._base import _BaseModel
-from yaozarrs._common._image import require_inline_or_path
-from yaozarrs._errors import warn
-from yaozarrs._types import duplicates
+from ome_zarr_models._base import _BaseModel
+from ome_zarr_models._common._image import require_inline_or_path
+from ome_zarr_models._errors import warn
+from ome_zarr_models._types import duplicates
 
 __all__ = [  # noqa: RUF022  (don't resort, this is used for docs ordering)
     "CoordinateTransformation",

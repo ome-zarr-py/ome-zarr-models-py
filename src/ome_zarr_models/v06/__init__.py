@@ -5,7 +5,12 @@ Specification: <https://ngff.openmicroscopy.org/specifications/0.6/index.html>
 Schema: <https://github.com/ome/ngff-spec/tree/89da1da5b0491f83b7cdde7d123aef763a457029/schemas>
 """
 
-from yaozarrs._common._omero import Omero, OmeroChannel, OmeroRenderingDefs, OmeroWindow
+from ome_zarr_models._common._omero import (
+    Omero,
+    OmeroChannel,
+    OmeroRenderingDefs,
+    OmeroWindow,
+)
 
 from ._axes import (
     Axis,

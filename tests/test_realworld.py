@@ -5,8 +5,8 @@ This file must be explicitly listed in the pytest command to be run.
 
 import pytest
 
-import yaozarrs
-from yaozarrs._errors import StorageValidationWarning
+import ome_zarr_models
+from ome_zarr_models._errors import StorageValidationWarning
 
 VALID_URLS = (
     "https://uk1s3.embassy.ebi.ac.uk/idr/zarr/v0.5/idr0062A/6001240_labels.zarr",
@@ -97,7 +97,7 @@ WARN_URLS = (
 @pytest.mark.parametrize("url", VALID_URLS + WARN_URLS)
 def test_realworld_store(url):
     """Test opening real-world stores."""
-    group = yaozarrs.open_group(url)
+    group = ome_zarr_models.open_group(url)
     assert group.ome_metadata() is not None
     assert group.ome_version() is not None
     if url in WARN_URLS:
@@ -115,7 +115,7 @@ V03_URL = "https://uk1s3.embassy.ebi.ac.uk/idr/zarr/v0.3/idr0079A/9836998.zarr"
 def test_non_ome_zarr():
     """Test opening a non-OME-Zarr store with bioformats2raw layout."""
     url = NON_OME_URL
-    group = yaozarrs.open_group(url)
+    group = ome_zarr_models.open_group(url)
     with pytest.raises(ValueError, match=r"Is this an OME-Zarr group?"):
         assert group.validate()
 
@@ -124,6 +124,6 @@ def test_non_ome_zarr():
 def test_unsupported_version():
     """Test opening a non-OME-Zarr store with bioformats2raw layout."""
     url = V03_URL
-    group = yaozarrs.open_group(url)
+    group = ome_zarr_models.open_group(url)
     with pytest.raises(ValueError, match=r"Unsupported OME-Zarr version '0.3'"):
         assert group.validate()

@@ -8,18 +8,23 @@ Schema: <https://github.com/ome/ngff/tree/8cbba216e37407bd2d4bd5c7128ab13bd0a640
 # FROZEN: v0.5 is a released spec. Models here should only change through
 # deliberate bug fixes, committed separately (e.g. `fix(v05): ...`) together with
 # the test/snapshot updates they require. Never import from another version package,
-# and never modify shared building blocks (`yaozarrs._common`) to suit a newer
+# and never modify shared building blocks (`ome_zarr_models._common`) to suit a newer
 # version: fork the class into the newer version instead ("fork, don't flag").
 # Guarded by tests/test_frozen_schemas.py and tests/test_architecture.py.
 
-from yaozarrs._common._axis import (
+from ome_zarr_models._common._axis import (
     Axis,
     ChannelAxis,
     CustomAxis,  # ty: ignore[deprecated]
     SpaceAxis,
     TimeAxis,
 )
-from yaozarrs._common._omero import Omero, OmeroChannel, OmeroRenderingDefs, OmeroWindow
+from ome_zarr_models._common._omero import (
+    Omero,
+    OmeroChannel,
+    OmeroRenderingDefs,
+    OmeroWindow,
+)
 
 from ._bf2raw import Bf2Raw, Series
 from ._image import (

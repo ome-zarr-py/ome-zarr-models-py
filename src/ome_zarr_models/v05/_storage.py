@@ -3,27 +3,27 @@
 This module provides functions to validate that OME-ZARR v0.5 storage structures
 conform to the specification requirements for directory layout, file existence,
 and metadata consistency.  The traversal itself is shared
-(`yaozarrs._common._storage.StorageValidator`).
+(`ome_zarr_models._common._storage.StorageValidator`).
 """
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from yaozarrs._common._storage import VectorsAtPathMixin
-from yaozarrs._errors import StorageErrorType, ValidationResult
-from yaozarrs._validate import validate_ome_object, validate_ome_uri
-from yaozarrs.v05._bf2raw import Bf2Raw, Series
-from yaozarrs.v05._image import Dataset, Image, Multiscale
-from yaozarrs.v05._labels import LabelImage, LabelsGroup
-from yaozarrs.v05._plate import Plate, Well
-from yaozarrs.v05._zarr_json import OMEAttributes, OMEZarrGroupJSON
+from ome_zarr_models._common._storage import VectorsAtPathMixin
+from ome_zarr_models._errors import StorageErrorType, ValidationResult
+from ome_zarr_models._validate import validate_ome_object, validate_ome_uri
+from ome_zarr_models.v05._bf2raw import Bf2Raw, Series
+from ome_zarr_models.v05._image import Dataset, Image, Multiscale
+from ome_zarr_models.v05._labels import LabelImage, LabelsGroup
+from ome_zarr_models.v05._plate import Plate, Well
+from ome_zarr_models.v05._zarr_json import OMEAttributes, OMEZarrGroupJSON
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from yaozarrs._common._storage import Loc
-    from yaozarrs._zarr import ZarrArray, ZarrGroup
+    from ome_zarr_models._common._storage import Loc
+    from ome_zarr_models._zarr import ZarrArray, ZarrGroup
 
 
 class StorageValidatorV05(VectorsAtPathMixin):

@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Literal
 
 from pydantic import Field
 
-from yaozarrs._base import _BaseModel
+from ome_zarr_models._base import _BaseModel
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -30,7 +30,7 @@ class DimSpec(_BaseModel):
     5D timelapse with channels:
 
     ```python
-    from yaozarrs import DimSpec, v05
+    from ome_zarr_models import DimSpec, v05
 
     dims = [
         DimSpec(name="t", size=100, scale=1.0, unit="second"),

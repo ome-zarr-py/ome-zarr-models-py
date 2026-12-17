@@ -278,8 +278,8 @@ def validate_ome_uri(
     """Load and validate root metadata in a OME-Zarr group from a URI or local path.
 
     !!!important
-        This requires that you have installed yaozarrs with the `io` extra, e.g.
-        `pip install yaozarrs[io]`.
+        This requires that you have installed ome_zarr_models with the `io` extra, e.g.
+        `pip install ome_zarr_models[io]`.
 
     This function will attempt to load the OME-Zarr group metadata from the given URI or
     local path. The URI should be a path to a zarr group (directory or URL) with valid
@@ -332,12 +332,13 @@ def validate_zarr_store(
     """Validate both structure and metadata of an OME-Zarr hierarchy.
 
     !!!important
-        Requires `yaozarrs[io]` or `fsspec` to be installed, unless `obj` is a mapping,
-        a zarr-python group or store, or a [`yaozarrs.ZarrGroup`][] opened from one.
+        Requires `ome_zarr_models[io]` or `fsspec` to be installed, unless `obj` is
+        a mapping, a zarr-python group or store, or a [`ome_zarr_models.ZarrGroup`][]
+        opened from one.
 
     This is a high-level function to validate both the metadata and the structure
-    of a complete OME-Zarr store.  This is the function used by the `yaozarrs validate`
-    CLI command.
+    of a complete OME-Zarr store.  This is the function used by the
+    `ome_zarr_models validate` CLI command.
 
     Supports OME-Zarr versions 0.4, 0.5 and 0.6.
 
@@ -347,8 +348,9 @@ def validate_zarr_store(
         The zarr store to validate. Can be a URI string, a Path, a ZarrGroup instance,
         a zarr.Group object (for backwards compatibility), or a mapping of store keys
         to the bytes of the metadata documents, if you want to do the IO yourself (see
-        [`yaozarrs.open_group`][]).  To validate a single document without a store,
-        use [`yaozarrs.validate_ome_object`][] or [`yaozarrs.validate_ome_json`][].
+        [`ome_zarr_models.open_group`][]).  To validate a single document without a
+        store, use [`ome_zarr_models.validate_ome_object`][] or
+        [`ome_zarr_models.validate_ome_json`][].
     strict : bool | None
         If `True`, reject metadata that would otherwise be coerced to the right type
         (e.g. `"1"` for an integer). By default, such metadata is accepted.

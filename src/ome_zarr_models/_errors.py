@@ -1,4 +1,4 @@
-"""Errors, warnings, and results reported by yaozarrs validation."""
+"""Errors, warnings, and results reported by ome_zarr_models validation."""
 
 from __future__ import annotations
 
@@ -20,8 +20,8 @@ if TYPE_CHECKING:
 class ValidationWarning(UserWarning):
     """A warning indicating a potential issue with OME-Zarr storage or metadata."""
 
-    # exported from `yaozarrs`: show the public path in tracebacks and warnings
-    __module__ = "yaozarrs"
+    # exported from `ome_zarr_models`: show the public path in tracebacks and warnings
+    __module__ = "ome_zarr_models"
 
 
 # the list `warn` appends messages to while `validate_zarr_store` runs (else None)
@@ -193,7 +193,7 @@ class StorageValidationError(_ValidationMessageMixin, ValueError):
     It contains a list of errors which detail why validation failed.
     """
 
-    __module__ = "yaozarrs"
+    __module__ = "ome_zarr_models"
 
     def __init__(self, errors: list[ErrorDetails]) -> None:
         self._details = errors
@@ -229,7 +229,7 @@ class StorageValidationWarning(_ValidationMessageMixin, UserWarning):
     It contains a list of warnings which detail recommendations that were not followed.
     """
 
-    __module__ = "yaozarrs"
+    __module__ = "ome_zarr_models"
 
     def __init__(self, warnings_list: list[ErrorDetails] | str) -> None:
         if isinstance(warnings_list, str):

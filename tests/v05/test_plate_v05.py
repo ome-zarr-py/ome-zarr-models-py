@@ -1,8 +1,8 @@
 import pytest
 from pydantic import ValidationError
 
-from yaozarrs import v05, validate_ome_object
-from yaozarrs._errors import ValidationWarning
+from ome_zarr_models import v05, validate_ome_object
+from ome_zarr_models._errors import ValidationWarning
 
 # Helper data
 COLUMN_A = {"name": "01"}
@@ -479,8 +479,8 @@ def test_fov_path_validation() -> None:
 
 
 def test_fov_path_strict_env_var(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Test YAOZARRS_STRICT_FOV_NAMES enforces strict spec compliance."""
-    monkeypatch.setenv("YAOZARRS_STRICT_FOV_NAMES", "1")
+    """Test OZMP_STRICT_FOV_NAMES enforces strict spec compliance."""
+    monkeypatch.setenv("OZMP_STRICT_FOV_NAMES", "1")
 
     # Alphanumeric only - still works
     fov = v05.FieldOfView(path="fov0")
@@ -498,8 +498,8 @@ def test_fov_path_strict_env_var(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_fov_path_ignore_warning_env_var(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Test YAOZARRS_IGNORE_RISKY_FOV_NAMES suppresses warnings."""
-    monkeypatch.setenv("YAOZARRS_IGNORE_RISKY_FOV_NAMES", "1")
+    """Test OZMP_IGNORE_RISKY_FOV_NAMES suppresses warnings."""
+    monkeypatch.setenv("OZMP_IGNORE_RISKY_FOV_NAMES", "1")
 
     # Path with dots/underscores/hyphens - no warning (suppressed)
     fov = v05.FieldOfView(path="fov_0.test-1")

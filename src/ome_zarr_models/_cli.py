@@ -1,4 +1,4 @@
-"""Command-line interface for yaozarrs."""
+"""Command-line interface for ome_zarr_models."""
 
 from __future__ import annotations
 
@@ -7,10 +7,10 @@ import sys
 
 from pydantic import ValidationError
 
-from yaozarrs import __version__
-from yaozarrs._errors import StorageValidationError
-from yaozarrs._validate import validate_zarr_store
-from yaozarrs._zarr import open_group
+from ome_zarr_models import __version__
+from ome_zarr_models._errors import StorageValidationError
+from ome_zarr_models._validate import validate_zarr_store
+from ome_zarr_models._zarr import open_group
 
 
 def print_zarr_info(path: str) -> None:
@@ -78,7 +78,7 @@ def tree_command(args: argparse.Namespace) -> int:
     int
         Exit code (0 for success, 2 for errors)
     """
-    from yaozarrs._tree import print_tree
+    from ome_zarr_models._tree import print_tree
 
     try:
         group = open_group(args.path)
@@ -106,7 +106,7 @@ def main(argv: list[str] | None = None) -> int:
         Exit code
     """
     parser = argparse.ArgumentParser(
-        prog="yaozarrs",
+        prog="ome_zarr_models",
         description="CLI tools for validating OME-Zarr stores",
     )
     parser.add_argument(

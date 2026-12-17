@@ -3,8 +3,8 @@ from typing import Annotated, Self
 from annotated_types import MinLen
 from pydantic import Field, model_validator
 
-from yaozarrs._base import _BaseModel, _OMEDocument
-from yaozarrs._types import UNIQUE_ITEMS
+from ome_zarr_models._base import _BaseModel, _OMEDocument
+from ome_zarr_models._types import UNIQUE_ITEMS
 
 from ._coordinate_systems import CoordinateSystemsList
 from ._transforms import (

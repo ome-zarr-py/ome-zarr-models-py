@@ -13,7 +13,7 @@ try:
 except ImportError:
     pytest.skip("zarr not installed", allow_module_level=True)
 
-from yaozarrs._cli import main
+from ome_zarr_models._cli import main
 
 if TYPE_CHECKING:
     from collections.abc import Callable

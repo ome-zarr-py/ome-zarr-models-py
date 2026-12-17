@@ -2,8 +2,8 @@ from typing import Annotated, TypeAlias
 
 from pydantic import AfterValidator, Field
 
-from yaozarrs._base import _BaseModel
-from yaozarrs._types import duplicates
+from ome_zarr_models._base import _BaseModel
+from ome_zarr_models._types import duplicates
 
 from ._axes import AxesList
 

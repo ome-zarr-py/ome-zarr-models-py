@@ -3,7 +3,7 @@ from typing import Annotated, Literal
 from annotated_types import MinLen
 from pydantic import Field
 
-from yaozarrs._base import _OMEDocument
+from ome_zarr_models._base import _OMEDocument
 
 
 class Bf2Raw(_OMEDocument):
@@ -30,9 +30,10 @@ class Bf2Raw(_OMEDocument):
         ```
 
     !!! note
-        The `OME/zarr.json` file typically contains [`Series`][yaozarrs.v05.Series]
-        metadata that explicitly lists image paths. If not present, images MUST be
-        numbered as shown above, starting from `0`, e.g., `0/`, `1/`, `2/`, etc.
+        The `OME/zarr.json` file typically contains
+        [`Series`][ome_zarr_models.v05.Series] metadata that explicitly lists image
+        paths. If not present, images MUST be numbered as shown above, starting from
+        `0`, e.g., `0/`, `1/`, `2/`, etc.
     """
 
     version: Literal["0.5"] = Field(
@@ -49,7 +50,7 @@ class Bf2Raw(_OMEDocument):
 
 
 class Series(_OMEDocument):
-    """Model for `OME/zarr.json` in an [`Bf2Raw`][yaozarrs.v05.Bf2Raw] collection.
+    """Model for `OME/zarr.json` in a [`Bf2Raw`][ome_zarr_models.v05.Bf2Raw] collection.
 
     Used when converting files containing multiple distinct images (e.g.,
     multi-series microscopy formats) to OME-NGFF. Each series becomes a

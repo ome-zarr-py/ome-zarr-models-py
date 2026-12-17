@@ -6,9 +6,9 @@ import re
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
-from yaozarrs import v06
-from yaozarrs._errors import ValidationWarning
-from yaozarrs.v06._transforms import check_transform_ndim
+from ome_zarr_models import v06
+from ome_zarr_models._errors import ValidationWarning
+from ome_zarr_models.v06._transforms import check_transform_ndim
 
 TRANSFORM = TypeAdapter(v06.CoordinateTransformation)
 
