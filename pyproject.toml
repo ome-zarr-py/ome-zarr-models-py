@@ -1,153 +1,197 @@
-[project]
-name = "ome-zarr-models"
-dynamic = ["version"]
-description = "A minimal Python package for reading OME-Zarr (meta)data "
-readme = "README.md"
-requires-python = ">=3.12"
-dependencies = [
-    "numpy",
-    "pydantic >= 2.11.5",
-    # < 0.11: pydantic-zarr 0.11 removed GroupSpec.from_zarr(depth=...), which
-    # this package uses to read groups on unlistable stores.
-    "pydantic-zarr >= 0.8.2, < 0.11",
-    "pydantic-zarr >= 0.10.0, < 0.11; python_version >= '3.14'",
-    "zarr>= 3.1.1",
-]
-maintainers = [{ name = "David Stansby" }]
-license = { file = "LICENSE" }
-classifiers = [
-    "Development Status :: 5 - Production/Stable",
-    "License :: OSI Approved :: MIT License",
-    "Natural Language :: English",
-    "Programming Language :: Python",
-]
-
-[project.urls]
-Documentation = "https://ome-zarr-models-py.readthedocs.io"
-Repository = "https://github.com/ome-zarr-models/ome-zarr-models-py"
-"Bug Tracker" = "https://github.com/ome-zarr-models/ome-zarr-models-py/issues"
-# Changelog = ""
-
-[project.optional-dependencies]
-# This group has to be in optional-dependencies (not dependency-groups) for readthedocs
-docs = [
-    "mkdocs==1.6.1",
-    "mkdocstrings-python==2.0.3",
-    "mkdocs-material==9.7.7",
-    "mkdocs-jupyter==0.26.3",
-    "matplotlib==3.10.9",
-    "rich==15.0.0",
-    "griffe-fieldz==0.5.0",
-    "fsspec[http]==2026.6.0",
-]
-
-[project.scripts]
-ome-zarr-models = "ome_zarr_models._cli:main"
-
-[tool.hatch.version]
-source = "vcs"
-
+# https://peps.python.org/pep-0517/
 [build-system]
 requires = ["hatchling", "hatch-vcs"]
 build-backend = "hatchling.build"
 
-[tool.hatch.build.targets.sdist]
-exclude = [
-    ".gitmodules",
-    "codecov.yml",
-    "mkdocs.yml",
-    ".pre-commit-config.yaml",
-    ".readthedocs.yml",
-    ".cache/*",
-    ".github/*",
-    ".vscode/*",
-    "tests/*",
-    "scripts/*"
+# https://hatch.pypa.io/latest/config/metadata/
+[tool.hatch.version]
+source = "vcs"
+
+# https://peps.python.org/pep-0621/
+[project]
+name = "yaozarrs"
+dynamic = ["version"]
+description = "Yet another ome-zarr model."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "BSD-3-Clause" }
+authors = [{ name = "Talley Lambert", email = "talley.lambert@gmail.com" }]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "License :: OSI Approved :: BSD License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+    "Typing :: Typed",
 ]
+dependencies = [
+    "pydantic>=2.5.0",
+    "pydantic-core>=2.35.0; python_version>='3.14'",
+    "pydantic-core>=2.20.0; python_version>='3.13'",
+    "typing-extensions>=4.6.0",
+]
+
+[project.optional-dependencies]
+io = ["fsspec[http,s3]>=2025.0"]
+storage = ["yaozarrs[io,write-zarr]"]
+write-zarr = ["zarr>=3.1.0"]
+write-tensorstore = [
+    "tensorstore>=0.1.79; python_version>='3.14'",
+    "tensorstore>=0.1.71; python_version>='3.13'",
+    "tensorstore>=0.1.66",
+]
+write-zarrs = ["zarrs>=0.1.5"]
 
 [dependency-groups]
-docs = ["ome-zarr-models[docs]"]
+test = ["pytest>=8.0", "pytest-cov>=4.0.0"]
+test-full = [
+    { include-group = "test" },
+    "numpy>=2.3.2; python_version >= '3.14'",          # needed for creating test data to write
+    "numpy>=2.1.0; python_version >= '3.13'",          # needed for creating test data to write
+    "numpy>=2",                                        # needed for creating test data to write
+    "yaozarrs[storage,write-tensorstore,write-zarrs]",
+    "ome-zarr>=0.16,<0.17",
+]
+docs = [
+    "griffe-fieldz>=0.4.0",
+    "mkdocstrings-python>=2.0.1",
+    "ruff>=0.14.8",
+    "zensical>=0.0.21",
+]
 dev = [
-    "mypy==1.18.2",
-    "ruff==0.13.2",
-    "pre-commit==4.3.0",
-    "build==1.5.0",
+    { include-group = "test-full" },
+    { include-group = "bench" },
+    { include-group = "docs" },
+    "ipython>=8.37.0",
+    "mypy>=1.18.2",
+    "pdbpp>=0.11.7; sys_platform != 'win32'",
+    "prek>=0.4.3",
+    "pyright>=1.1.407",
+    "pytest-xdist>=3.8.0",
+    "rich>=14.1.0",
+    "ruff>=0.13.1",
+    # bump me when running `prek autoupdate`
+    "ty==0.0.85",
 ]
-test = [
-    "pytest>=9.0.3",
-    "pytest-cov==7.0.0",
-    "pytest-recording==0.13.4",
-    "graphviz==0.21",
-    "pytest-doctestplus>=1.7.1",
+bench = [
+    "numpy>=2",
+    "pytest-codspeed>=5.0.4",
 ]
 
-[tool.uv]
-default-groups = ["docs", "dev", "test"]
+[project.urls]
+homepage = "https://github.com/imaging-formats/yaozarrs"
+repository = "https://github.com/imaging-formats/yaozarrs"
 
-# Ruff configuration for linting and formatting
+[project.scripts]
+yaozarrs = "yaozarrs._cli:main"
+
+[tool.uv.sources]
+yaozarrs = { workspace = true }
+
 # https://docs.astral.sh/ruff
 [tool.ruff]
 line-length = 88
+target-version = "py311"
+src = ["src"]
+fix = true
+unsafe-fixes = true
 
 [tool.ruff.lint]
 pydocstyle = { convention = "numpy" }
 select = [
-    "E", # style errors
-    "W", # style warnings
-    "F", # flakes
-    "D", # pydocstyle
-    "I", # isort
-    "UP", # pyupgrade
-    "C4", # flake8-comprehensions
-    "B", # flake8-bugbear
+    "E",    # style errors
+    "W",    # style warnings
+    "F",    # flakes
+    "D",    # pydocstyle
+    "D417", # Missing argument descriptions in Docstrings
+    "I",    # isort
+    "UP",   # pyupgrade
+    "C4",   # flake8-comprehensions
+    "B",    # flake8-bugbear
     "A001", # flake8-builtins
-    "RUF", # ruff-specific rules
-    "TC", # flake8-type-checking
-    "TID", # flake8-tidy-imports
+    "RUF",  # ruff-specific rules
+    "TC",   # flake8-type-checking
+    "TID",  # flake8-tidy-imports
 ]
 ignore = [
     "D401", # First line should be in imperative mood (remove to opt in)
-    "D200", # One line docstring should fit on one line.
-    "D205", # 1 blank line required between summary line and description
-    "D400", # First line should end with a period
-    "D100", # Missing docstring in public module
-    "D102", # Missing docstring in public method
-    "D104", # Missing docstring in public package
-    "TC001", # Move application import `...` into a type-checking block. This messes with nested pydantic models
-
 ]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"warnings.warn".msg = "for validation warnings use `yaozarrs._errors.warn` (collected by `validate_zarr_store`); for other categories, add `# noqa: TID251`"
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*.py" = ["D", "S"]
+"tests/test_realworld.py" = ["E501"]
+"docs/*.py" = ["D", "A"]
 
 # https://docs.astral.sh/ruff/formatter/
 [tool.ruff.format]
 docstring-code-format = true
 skip-magic-trailing-comma = false # default is false
 
-[tool.mypy]
-
-strict = true
-warn_unreachable = true
-plugins = ['pydantic.mypy']
-enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool"]
-
+# https://docs.pytest.org/
 [tool.pytest.ini_options]
-doctest_plus = 'enabled'
-minversion = "8"
-# Include src/ for doctests
-testpaths = ["tests", "src"]
-log_cli_level = "INFO"
-xfail_strict = true
+minversion = "8.0"
 addopts = [
-    "-ra",
-    "--strict-config",
-    "--strict-markers",
-    "--cov",
-    "--cov-report=xml",
-    "-vv",
+    "--color=yes",
+    "--ignore=tests/test_realworld.py",
+    "--ignore=tests/benchmarks",
+    "--doctest-modules",
 ]
+testpaths = ["tests", "src"]
 filterwarnings = ["error"]
+markers = [
+    "network(*urls): reads remote urls (default: its url params). A failure is an xfail if one of their hosts is unreachable.",
+]
 
-[tool.typos.default.extend-words]
-ome = "ome"
+# https://mypy.readthedocs.io/en/stable/config_file.html
+[tool.mypy]
+files = ["src/yaozarrs"]
+strict = true
+disallow_any_generics = false
+disallow_subclassing_any = false
+show_error_codes = true
+pretty = true
+plugins = ["pydantic.mypy"]
+
+# https://coverage.readthedocs.io/
+[tool.coverage.report]
+show_missing = true
+exclude_lines = [
+    "pragma: no cover",
+    "if TYPE_CHECKING:",
+    "@overload",
+    "except ImportError",
+    "raise AssertionError",
+    "\\.\\.\\.",
+    "raise NotImplementedError()",
+    "pass",
+]
+
+[tool.coverage.run]
+source = ["yaozarrs"]
+
+[tool.check-manifest]
+ignore = [
+    ".pre-commit-config.yaml",
+    ".ruff_cache/**/*",
+    "tests/**/*",
+    "uv.lock",
+]
+
+# https://github.com/crate-ci/typos/blob/master/docs/reference.md
+[tool.typos.default]
+extend-ignore-identifiers-re = ["(?i)ome", "AIMD"]
+
+[tool.ty.environment]
+python = "./.venv"
+
+[tool.pyright]
+reportAttributeAccessIssue = false
+
+[tool.ty.rules]
+unresolved-attribute = "ignore"
