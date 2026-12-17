@@ -177,6 +177,37 @@ show_error_codes = true
 pretty = true
 plugins = ["pydantic.mypy"]
 
+# https://coverage.readthedocs.io/
+[tool.coverage.report]
+show_missing = true
+exclude_lines = [
+    "pragma: no cover",
+    "if TYPE_CHECKING:",
+    "@overload",
+    "except ImportError",
+    "raise AssertionError",
+    "\\.\\.\\.",
+    "raise NotImplementedError()",
+    "pass",
+]
+
+[tool.coverage.run]
+source = ["ome_zarr_models"]
+
+[tool.check-manifest]
+ignore = [
+    ".pre-commit-config.yaml",
+    ".ruff_cache/**/*",
+    "tests/**/*",
+    "uv.lock",
+    ".gitmodules",
+    ".readthedocs.yml",
+    ".vscode/**",
+    "codecov.yml",
+    "mkdocs.yml",
+    "scripts/**",
+]
+
 # https://github.com/crate-ci/typos/blob/master/docs/reference.md
 [tool.typos.default]
 extend-ignore-identifiers-re = ["(?i)ome", "AIMD"]
