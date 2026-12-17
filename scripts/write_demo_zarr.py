@@ -3,12 +3,12 @@
 # dependencies = [
 #     "numpy",
 #     "ome-zarr==0.16.0",
-#     "yaozarrs",
+#     "ome-zarr-models",
 #     "zarr",
 # ]
 #
 # [tool.uv.sources]
-# yaozarrs = { path = "../" }
+# ome-zarr-models = { path = "../" }
 # ///
 r"""A script to create demo OME-ZARR datasets from the command line.
 
